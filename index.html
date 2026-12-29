@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0e0c0b">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="2027">
+<meta name="description" content="Seguimiento de comidas y entrenos del 2027.">
+<title>2027</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="styles.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<div class="app">
+  <main id="vista" class="vista"></main>
+  <nav class="nav" aria-label="Secciones">
+    <button class="nav-boton" data-tab="hoy" type="button"><span class="nav-icono" data-icono="hoy"></span><span>Hoy</span></button>
+    <button class="nav-boton" data-tab="ano" type="button"><span class="nav-icono" data-icono="ano"></span><span>Año</span></button>
+    <button class="nav-boton" data-tab="progreso" type="button"><span class="nav-icono" data-icono="progreso"></span><span>Progreso</span></button>
+    <button class="nav-boton" data-tab="ajustes" type="button"><span class="nav-icono" data-icono="ajustes"></span><span>Ajustes</span></button>
+  </nav>
+</div>
+<dialog id="hoja" class="hoja" aria-label="Detalle"></dialog>
+<div id="aviso" class="aviso" role="status" aria-live="polite"></div>
+<noscript><p class="sin-js">Esta app necesita JavaScript.</p></noscript>
+</body>
+</html>

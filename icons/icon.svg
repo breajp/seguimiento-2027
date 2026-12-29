@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="luz" cx="0.82" cy="0.08" r="0.9">
+      <stop offset="0" stop-color="#f26a2e" stop-opacity="0.42"/>
+      <stop offset="0.55" stop-color="#f26a2e" stop-opacity="0.06"/>
+      <stop offset="1" stop-color="#f26a2e" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" fill="#0e0c0b"/>
+  <rect width="512" height="512" fill="url(#luz)"/>
+  <circle cx="256" cy="256" r="148" fill="none" stroke="#2c2723" stroke-width="30"/>
+  <circle cx="256" cy="256" r="148" fill="none" stroke="#f26a2e" stroke-width="30" stroke-linecap="round" stroke-dasharray="697 233" transform="rotate(-90 256 256)"/>
+  <text x="256" y="256" dy="0.35em" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', Arial, sans-serif" font-size="150" font-weight="300" letter-spacing="-6" fill="#f4ede6">27</text>
+</svg>

@@ -1,29 +1,43 @@
-import { COMIDAS_COMUNES } from './comidas.js';
-
 // ---------------------------------------------------------------------------
 // Constantes
 // ---------------------------------------------------------------------------
 
 const CLAVE = 'seguimiento-2027';
 const ANIO = 2027;
-const VERSION = 1;
+const VERSION = 2;
 
-const OBJETIVOS_BASE = { kcal: 2200, modo: 'mantener', prot: 140, agua: 8, sueno: 7, diasEntreno: 4, pesoMeta: null };
+const OBJETIVOS_BASE = {
+  agua: 8,
+  pasos: 8000,
+  frutasMin: 2,
+  frutasMax: 4,
+  fuerza: 3,
+  diasEntreno: 4,
+  palta: 2,
+  sueno: 7,
+  pesoMeta: null,
+  inicioMenu: '2026-12-14',
+};
 
 const MOMENTOS = [
   ['desayuno', 'Desayuno'],
   ['almuerzo', 'Almuerzo'],
   ['merienda', 'Merienda'],
   ['cena', 'Cena'],
-  ['extras', 'Entre comidas'],
 ];
+
+const ESTADOS = {
+  menu: { nombre: 'Lo del menú', enPlan: true },
+  opcion: { nombre: 'Otra opción del plan', enPlan: true },
+  fuera: { nombre: 'Fuera del plan', enPlan: false },
+};
 
 // MET aproximados del Compendium of Physical Activities.
 const DEPORTES = {
-  correr: { nombre: 'Correr', met: 9.8, distancia: true },
   fuerza: { nombre: 'Fuerza', met: 5 },
-  bici: { nombre: 'Bici', met: 7.5, distancia: true },
+  correr: { nombre: 'Correr', met: 9.8, distancia: true },
   caminar: { nombre: 'Caminar', met: 3.5, distancia: true },
+  bici: { nombre: 'Bici', met: 7.5, distancia: true },
   natacion: { nombre: 'Natación', met: 7, distancia: true },
   padel: { nombre: 'Pádel', met: 6 },
   futbol: { nombre: 'Fútbol', met: 7 },
@@ -38,13 +52,31 @@ const INTENSIDADES = {
   fuerte: { nombre: 'Fuerte', factor: 1.25 },
 };
 
+const CAMPOS_MEDICION = {
+  peso: { nombre: 'Peso', unidad: 'kg', min: 30, max: 250, dec: 1, formulario: true },
+  cintura: { nombre: 'Cintura', unidad: 'cm', min: 40, max: 200, dec: 1, formulario: true },
+  cadera: { nombre: 'Cadera', unidad: 'cm', min: 40, max: 200, dec: 1, formulario: true },
+  pliegues: { nombre: 'Suma de 6 pliegues', unidad: 'mm', min: 10, max: 400, dec: 1, formulario: true },
+  muscular: { nombre: 'Masa muscular', unidad: 'kg', min: 5, max: 120, dec: 1, formulario: true },
+  adiposa: { nombre: 'Masa adiposa', unidad: 'kg', min: 1, max: 150, dec: 1, formulario: true },
+  osea: { nombre: 'Masa ósea', unidad: 'kg', min: 1, max: 30, dec: 1 },
+  talla: { nombre: 'Talla', unidad: 'cm', min: 100, max: 230, dec: 1 },
+  imc: { nombre: 'IMC', unidad: '', min: 10, max: 60, dec: 1 },
+  basal: { nombre: 'Metabolismo basal', unidad: 'kcal', min: 800, max: 4000, dec: 0 },
+  pesoIdeal: { nombre: 'Peso ideal según la OMS', unidad: 'kg', min: 30, max: 200, dec: 1 },
+  pesoIdealMin: { nombre: 'Mínimo', unidad: 'kg', min: 30, max: 200, dec: 1 },
+  pesoIdealMax: { nombre: 'Máximo', unidad: 'kg', min: 30, max: 200, dec: 1 },
+};
+
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const DIAS_SEMANA = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 const INICIALES = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 
 const ICONOS = {
   hoy: [{ c: [12, 12, 4] }, 'M12 3v2', 'M12 19v2', 'M3 12h2', 'M19 12h2', 'M5.6 5.6 7 7', 'M17 17l1.4 1.4', 'M5.6 18.4 7 17', 'M17 7l1.4-1.4'],
+  plan: ['M7 3.5v17', 'M4.5 3.5v4.5a2.5 2.5 0 0 0 5 0V3.5', 'M17 20.5V3.5c-2 1.2-3 3.4-3 6.5 0 2.4 1 4 3 4'],
   ano: ['M4.5 4.5h6v6h-6z', 'M13.5 4.5h6v6h-6z', 'M4.5 13.5h6v6h-6z', 'M13.5 13.5h6v6h-6z'],
   progreso: ['M4 19.5h16', 'M5 15.5l4.2-4.5 3.3 3 6.5-7.5'],
   ajustes: ['M4 7h8.5', 'M17.5 7H20', { c: [15, 7, 2.3] }, 'M4 17h2.5', 'M11.5 17H20', { c: [9, 17, 2.3] }],
@@ -53,8 +85,11 @@ const ICONOS = {
   izq: ['M14.5 5.5 8 12l6.5 6.5'],
   der: ['M9.5 5.5 16 12l-6.5 6.5'],
   calendario: ['M4.5 6.5h15v13h-15z', 'M4.5 10.5h15', 'M8.5 3.5v4', 'M15.5 3.5v4'],
-  buscar: [{ c: [11, 11, 6] }, 'M20 20l-4.6-4.6'],
   gota: ['M12 3.8c3.1 4.1 5.6 7.1 5.6 10.1a5.6 5.6 0 0 1-11.2 0c0-3 2.5-6 5.6-10.1z'],
+  fruta: ['M12 7.5c-1.6-1.2-4.6-1.3-6 .9-1.7 2.6-.6 7.6 2 10.4 1.3 1.4 2.6 1.6 4 .9 1.4.7 2.7.5 4-.9 2.6-2.8 3.7-7.8 2-10.4-1.4-2.2-4.4-2.1-6-.9z', 'M12 7.5c0-2 .8-3.4 2.5-4'],
+  check: ['M5.5 12.5l4 4 9-9.5'],
+  cruz: ['M7 7l10 10', 'M17 7 7 17'],
+  candado: ['M6.5 10.5h11v9h-11z', 'M9 10.5V8a3 3 0 0 1 6 0v2.5'],
   correr: [{ c: [15.5, 4.6, 1.9] }, 'M14 8.2l-2.5 5', 'M11.5 13.2 8 15.6l-2.6-.4', 'M11.5 13.2l2.6 3-1 4.6', 'M13.6 9.3l3.4 2.3', 'M13.6 9.3 10 8.6l-2 2.3'],
   fuerza: ['M6.5 7v10', 'M17.5 7v10', 'M3.5 9.5v5', 'M20.5 9.5v5', 'M6.5 12h11'],
   bici: [{ c: [6, 16.5, 3.5] }, { c: [18, 16.5, 3.5] }, 'M6 16.5 10 9.5l2 7H6', 'M10 9.5h5.5L12 16.5', 'M15.5 9.5 18 16.5', 'M15.5 9.5 14.8 7H17', 'M8.8 9.5h2.6'],
@@ -83,7 +118,6 @@ function h(tag, props, ...hijos) {
     if (k === 'class') el.className = v;
     else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
     else if (k === 'style') Object.assign(el.style, v);
-    else if (k === 'dataset') Object.assign(el.dataset, v);
     else if (k === 'value') el.value = v;
     else if (v === true) el.setAttribute(k, '');
     else el.setAttribute(k, String(v));
@@ -96,8 +130,7 @@ function s(tag, attrs, ...hijos) {
   const el = document.createElementNS(NS, tag);
   for (const [k, v] of Object.entries(attrs || {})) {
     if (v == null || v === false) continue;
-    if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
-    else el.setAttribute(k, String(v));
+    el.setAttribute(k, String(v));
   }
   agregar(el, hijos);
   return el;
@@ -108,6 +141,11 @@ function agregar(el, hijos) {
     if (c == null || c === false) continue;
     el.append(c instanceof Node ? c : document.createTextNode(String(c)));
   }
+}
+
+function reemplazar(el, ...hijos) {
+  el.replaceChildren();
+  agregar(el, hijos);
 }
 
 function icono(nombre, clase = 'icono') {
@@ -136,6 +174,8 @@ const lunesDe = (k) => {
 const diasEntre = (a, b) => Math.round((deClave(b) - deClave(a)) / 864e5);
 const diaDelAnio = (k) => diasEntre(`${ANIO}-01-01`, k) + 1;
 const DIAS_ANIO = diasEntre(`${ANIO}-01-01`, `${ANIO + 1}-01-01`);
+const esFecha = (k) => typeof k === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(k) && aClave(deClave(k)) === k;
+const mayuscula = (t) => t.replace(/^./, (c) => c.toUpperCase());
 
 function fechaLarga(k) {
   const d = deClave(k);
@@ -149,18 +189,21 @@ function fechaConDia(k) {
   const d = deClave(k);
   return `${DIAS[d.getDay()].slice(0, 3)} ${d.getDate()} ${MESES_CORTOS[d.getMonth()]}`;
 }
+function fechaConAnio(k) {
+  const d = deClave(k);
+  return `${d.getDate()} de ${MESES[d.getMonth()]} de ${d.getFullYear()}`;
+}
 
-const normalizar = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 const nuevoId = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`);
 
 function num(v, min, max, dec = 1) {
-  if (v === '' || v == null) return null;
+  if (v === '' || v == null || typeof v === 'boolean') return null;
   const n = Number(v);
   if (!Number.isFinite(n)) return null;
   const f = 10 ** dec;
   return Math.round(Math.min(max, Math.max(min, n)) * f) / f;
 }
-const txt = (v, max = 60) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, '').trim().slice(0, max) : '');
+const txt = (v, max = 80) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '');
 
 function leerDecimal(texto) {
   const limpio = String(texto).trim().replace(/\s/g, '').replace(',', '.');
@@ -173,24 +216,34 @@ function leerEntero(texto) {
   return limpio === '' ? null : Number(limpio);
 }
 
+function horas(min) {
+  const cant = Math.round((min / 60) * 10) / 10;
+  return `${nf1.format(cant)} ${cant === 1 ? 'hora' : 'horas'}`;
+}
+
+function conSigno(n, dec = 1) {
+  if (Math.abs(n) < 10 ** -dec / 2) return '0';
+  return `${n > 0 ? '+' : '−'}${(dec ? nf1 : nf0).format(Math.abs(n))}`;
+}
+
 // ---------------------------------------------------------------------------
 // Datos
 // ---------------------------------------------------------------------------
 
-const nuevoDia = () => ({ comidas: Object.fromEntries(MOMENTOS.map(([m]) => [m, []])), agua: 0, entrenos: [], peso: null, sueno: null });
+const nuevoDia = () => ({
+  comidas: Object.fromEntries(MOMENTOS.map(([m]) => [m, null])),
+  agua: 0,
+  frutas: 0,
+  pasos: null,
+  palta: false,
+  entrenos: [],
+  peso: null,
+  sueno: null,
+});
 
-function saneaItem(i) {
-  if (!i || typeof i !== 'object') return null;
-  const nombre = txt(i.nombre);
-  if (!nombre) return null;
-  return {
-    id: txt(i.id, 64) || nuevoId(),
-    nombre,
-    porcion: txt(i.porcion, 40),
-    kcal: num(i.kcal, 0, 3000, 0) ?? 0,
-    prot: num(i.prot, 0, 300, 1) ?? 0,
-    cant: num(i.cant, 0.25, 20, 2) ?? 1,
-  };
+function saneaComida(c) {
+  if (!c || typeof c !== 'object' || !ESTADOS[c.estado]) return null;
+  return { estado: c.estado, detalle: txt(c.detalle, 160), nota: txt(c.nota, 160) };
 }
 
 function saneaEntreno(e) {
@@ -205,48 +258,110 @@ function saneaEntreno(e) {
   };
 }
 
+function saneaMedicion(m) {
+  if (!m || typeof m !== 'object' || !esFecha(m.fecha)) return null;
+  const r = { id: txt(m.id, 64) || nuevoId(), fecha: m.fecha, nota: txt(m.nota, 80) };
+  let alguno = false;
+  for (const [k, c] of Object.entries(CAMPOS_MEDICION)) {
+    r[k] = num(m[k], c.min, c.max, c.dec);
+    if (r[k] != null) alguno = true;
+  }
+  return alguno ? r : null;
+}
+
+function saneaPlan(p) {
+  if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
+  const lista = (v, max) => (Array.isArray(v) ? v.slice(0, max) : []);
+  const plan = {
+    profesional: txt(p.profesional, 80),
+    desde: esFecha(p.desde) ? p.desde : null,
+    horarios: {},
+    opciones: {},
+    notas: {},
+    menu: [],
+    entreComidas: lista(p.entreComidas, 20).map((t) => txt(t, 160)).filter(Boolean),
+    alimentos: lista(p.alimentos, 12).map((a) => (a && typeof a === 'object' ? { titulo: txt(a.titulo, 80), texto: txt(a.texto, 900) } : null)).filter((a) => a && a.titulo),
+    recomendaciones: lista(p.recomendaciones, 20).map((t) => txt(t, 200)).filter(Boolean),
+  };
+  for (const [m] of MOMENTOS) {
+    const hora = txt(p.horarios && p.horarios[m], 5);
+    plan.horarios[m] = /^\d{1,2}:\d{2}$/.test(hora) ? hora : '';
+    const fuente = m === 'merienda' && !(p.opciones && p.opciones.merienda) ? 'desayuno' : m;
+    plan.opciones[m] = lista(p.opciones && p.opciones[fuente], 12)
+      .map((o) => (o && typeof o === 'object' ? { titulo: txt(o.titulo, 60), detalle: txt(o.detalle, 400) } : null))
+      .filter((o) => o && o.titulo);
+    const notaFuente = m === 'merienda' && !(p.notas && p.notas.merienda) ? 'desayuno' : m;
+    plan.notas[m] = txt(p.notas && p.notas[notaFuente], 600);
+  }
+  for (const semana of lista(p.menu, 4)) {
+    const dias = lista(semana, 7).map((d) => Object.fromEntries(MOMENTOS.map(([m]) => [m, txt(d && d[m], 200)])));
+    if (dias.length === 7) plan.menu.push(dias);
+  }
+  const ob = p.objetivos && typeof p.objetivos === 'object' ? p.objetivos : {};
+  plan.objetivos = {
+    agua: num(ob.agua, 1, 20, 0),
+    pasos: num(ob.pasos, 1000, 40000, 0),
+    frutasMin: num(ob.frutasMin, 0, 10, 0),
+    frutasMax: num(ob.frutasMax, 1, 12, 0),
+    fuerza: num(ob.fuerza, 0, 7, 0),
+    palta: num(ob.palta, 0, 7, 0),
+  };
+  plan.mediciones = lista(p.mediciones, 50).map(saneaMedicion).filter(Boolean);
+  return plan;
+}
+
+function saneaObjetivos(ob) {
+  const o = ob && typeof ob === 'object' ? ob : {};
+  const r = {
+    agua: num(o.agua, 1, 20, 0) ?? OBJETIVOS_BASE.agua,
+    pasos: num(o.pasos, 1000, 40000, 0) ?? OBJETIVOS_BASE.pasos,
+    frutasMin: num(o.frutasMin, 0, 10, 0) ?? OBJETIVOS_BASE.frutasMin,
+    frutasMax: num(o.frutasMax, 1, 12, 0) ?? OBJETIVOS_BASE.frutasMax,
+    fuerza: num(o.fuerza, 0, 7, 0) ?? OBJETIVOS_BASE.fuerza,
+    diasEntreno: num(o.diasEntreno, 1, 7, 0) ?? OBJETIVOS_BASE.diasEntreno,
+    palta: num(o.palta, 0, 7, 0) ?? OBJETIVOS_BASE.palta,
+    sueno: num(o.sueno, 4, 12, 1) ?? OBJETIVOS_BASE.sueno,
+    pesoMeta: num(o.pesoMeta, 30, 250, 1),
+    inicioMenu: esFecha(o.inicioMenu) ? o.inicioMenu : OBJETIVOS_BASE.inicioMenu,
+  };
+  if (r.frutasMax < r.frutasMin) r.frutasMax = r.frutasMin;
+  return r;
+}
+
 function sanear(o) {
   if (!o || typeof o !== 'object' || Array.isArray(o)) throw new Error('formato');
-  const ob = o.objetivos && typeof o.objetivos === 'object' ? o.objetivos : {};
-  const objetivos = {
-    kcal: num(ob.kcal, 800, 6000, 0) ?? OBJETIVOS_BASE.kcal,
-    modo: ['bajar', 'mantener', 'subir'].includes(ob.modo) ? ob.modo : 'mantener',
-    prot: num(ob.prot, 20, 400, 0) ?? OBJETIVOS_BASE.prot,
-    agua: num(ob.agua, 1, 20, 0) ?? OBJETIVOS_BASE.agua,
-    sueno: num(ob.sueno, 4, 12, 1) ?? OBJETIVOS_BASE.sueno,
-    diasEntreno: num(ob.diasEntreno, 1, 7, 0) ?? OBJETIVOS_BASE.diasEntreno,
-    pesoMeta: num(ob.pesoMeta, 30, 250, 1),
-  };
   const dias = {};
   const fuente = o.dias && typeof o.dias === 'object' && !Array.isArray(o.dias) ? o.dias : {};
   for (const [f, d] of Object.entries(fuente)) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(f) || !d || typeof d !== 'object') continue;
+    if (!esFecha(f) || !d || typeof d !== 'object') continue;
     const dia = nuevoDia();
     for (const [m] of MOMENTOS) {
-      const lista = d.comidas && Array.isArray(d.comidas[m]) ? d.comidas[m] : [];
-      dia.comidas[m] = lista.slice(0, 60).map(saneaItem).filter(Boolean);
+      const c = d.comidas && d.comidas[m];
+      if (Array.isArray(c)) {
+        // Versión 1: lista de alimentos con calorías.
+        const nombres = c.map((i) => txt(i && i.nombre, 40)).filter(Boolean);
+        dia.comidas[m] = nombres.length ? { estado: 'opcion', detalle: nombres.join(', ').slice(0, 160), nota: '' } : null;
+      } else dia.comidas[m] = saneaComida(c);
     }
     dia.agua = num(d.agua, 0, 40, 0) ?? 0;
+    dia.frutas = num(d.frutas, 0, 20, 0) ?? 0;
+    dia.pasos = num(d.pasos, 0, 100000, 0);
+    dia.palta = d.palta === true;
     dia.entrenos = (Array.isArray(d.entrenos) ? d.entrenos : []).slice(0, 20).map(saneaEntreno).filter(Boolean);
     dia.peso = num(d.peso, 30, 250, 1);
     dia.sueno = num(d.sueno, 0, 16, 1);
     if (!diaVacio(dia)) dias[f] = dia;
   }
-  const vistos = new Set();
-  const comidas = [];
-  for (const c of (Array.isArray(o.comidas) ? o.comidas : []).slice(0, 500)) {
-    if (!c || typeof c !== 'object') continue;
-    const nombre = txt(c.nombre);
-    if (!nombre || vistos.has(normalizar(nombre))) continue;
-    vistos.add(normalizar(nombre));
-    comidas.push({ nombre, porcion: txt(c.porcion, 40), kcal: num(c.kcal, 0, 3000, 0) ?? 0, prot: num(c.prot, 0, 300, 1) ?? 0, usos: num(c.usos, 0, 1e6, 0) ?? 0 });
-  }
-  return { version: VERSION, objetivos, dias, comidas };
+  const mediciones = (Array.isArray(o.mediciones) ? o.mediciones : []).slice(0, 200).map(saneaMedicion).filter(Boolean).sort((a, b) => a.fecha.localeCompare(b.fecha));
+  return { version: VERSION, objetivos: saneaObjetivos(o.objetivos), dias, mediciones, plan: saneaPlan(o.plan) };
 }
 
 function diaVacio(d) {
-  return d.agua === 0 && d.entrenos.length === 0 && d.peso == null && d.sueno == null && MOMENTOS.every(([m]) => d.comidas[m].length === 0);
+  return d.agua === 0 && d.frutas === 0 && d.pasos == null && !d.palta && d.entrenos.length === 0 && d.peso == null && d.sueno == null
+    && MOMENTOS.every(([m]) => !d.comidas[m]);
 }
+
+const datosVacios = () => ({ version: VERSION, objetivos: { ...OBJETIVOS_BASE }, dias: {}, mediciones: [], plan: null });
 
 function cargar() {
   try {
@@ -255,7 +370,7 @@ function cargar() {
   } catch (e) {
     console.warn('No se pudieron leer los datos guardados', e);
   }
-  return { version: VERSION, objetivos: { ...OBJETIVOS_BASE }, dias: {}, comidas: [] };
+  return datosVacios();
 }
 
 let datos = cargar();
@@ -281,42 +396,52 @@ function cambiarDia(f, fn) {
   render();
 }
 
-function totales(d) {
-  let kcal = 0;
-  let prot = 0;
-  for (const [m] of MOMENTOS) for (const i of d.comidas[m]) {
-    kcal += i.kcal * i.cant;
-    prot += i.prot * i.cant;
-  }
-  let minutos = 0;
-  let km = 0;
-  for (const e of d.entrenos) {
-    minutos += e.min;
-    km += e.km || 0;
-  }
-  return { kcal: Math.round(kcal), prot: Math.round(prot), minutos, km };
+function fechasOrdenadas() {
+  return Object.keys(datos.dias).sort();
+}
+
+function comidasEnPlan(d) {
+  return MOMENTOS.filter(([m]) => d.comidas[m] && ESTADOS[d.comidas[m].estado].enPlan).length;
+}
+function comidasRegistradas(d) {
+  return MOMENTOS.filter(([m]) => d.comidas[m]).length;
 }
 
 function metasDe(f) {
   const d = datos.dias[f];
   if (!d) return null;
   const o = datos.objetivos;
-  const t = totales(d);
-  const kcal = t.kcal > 0 && (o.modo === 'bajar' ? t.kcal <= o.kcal : o.modo === 'subir' ? t.kcal >= o.kcal : Math.abs(t.kcal - o.kcal) <= o.kcal * 0.1);
-  const r = { kcal, prot: t.prot >= o.prot, agua: d.agua >= o.agua, sueno: d.sueno != null && d.sueno >= o.sueno };
-  r.cuenta = [r.kcal, r.prot, r.agua, r.sueno].filter(Boolean).length;
+  const r = {
+    comidas: comidasEnPlan(d) === MOMENTOS.length,
+    frutas: d.frutas >= o.frutasMin && d.frutas <= o.frutasMax,
+    agua: d.agua >= o.agua,
+    pasos: d.pasos != null && d.pasos >= o.pasos,
+  };
+  r.cuenta = [r.comidas, r.frutas, r.agua, r.pasos].filter(Boolean).length;
   return r;
 }
 
-function fechasOrdenadas() {
-  return Object.keys(datos.dias).sort();
+function minutosDe(d) {
+  return d.entrenos.reduce((a, e) => a + e.min, 0);
+}
+function kmDe(d) {
+  return d.entrenos.reduce((a, e) => a + (e.km || 0), 0);
+}
+
+// Pesos del día y de las mediciones, uno por fecha.
+function pesosOrdenados() {
+  const porFecha = new Map();
+  // Si el mismo día hay pesaje y medición, vale la balanza de la medición.
+  for (const [k, d] of Object.entries(datos.dias)) if (d.peso != null) porFecha.set(k, d.peso);
+  for (const m of datos.mediciones) if (m.peso != null) porFecha.set(m.fecha, m.peso);
+  return [...porFecha.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([k, valor]) => ({ k, valor }));
 }
 
 function pesoHasta(f) {
   let ultimo = null;
-  for (const k of fechasOrdenadas()) {
-    if (k > f) break;
-    if (datos.dias[k].peso != null) ultimo = datos.dias[k].peso;
+  for (const p of pesosOrdenados()) {
+    if (p.k > f) break;
+    ultimo = p.valor;
   }
   return ultimo;
 }
@@ -326,14 +451,19 @@ function kcalQuemadas(e, peso) {
   return Math.round(DEPORTES[e.tipo].met * INTENSIDADES[e.intensidad].factor * peso * (e.min / 60));
 }
 
-function diasEntrenoSemana(f) {
+function semanaDe(f) {
   const lunes = lunesDe(f);
-  let n = 0;
+  let dias = 0;
+  let fuerza = 0;
+  let palta = 0;
   for (let i = 0; i < 7; i++) {
     const d = datos.dias[sumarDias(lunes, i)];
-    if (d && d.entrenos.length) n++;
+    if (!d) continue;
+    if (d.entrenos.length) dias++;
+    fuerza += d.entrenos.filter((e) => e.tipo === 'fuerza').length;
+    if (d.palta) palta++;
   }
-  return n;
+  return { dias, fuerza, palta };
 }
 
 function nivelEntreno(min) {
@@ -344,25 +474,81 @@ function nivelEntreno(min) {
   return 4;
 }
 
+function menuDe(f) {
+  const plan = datos.plan;
+  if (!plan || !plan.menu.length) return null;
+  const semanas = Math.floor(diasEntre(lunesDe(datos.objetivos.inicioMenu), lunesDe(f)) / 7);
+  const indice = ((semanas % plan.menu.length) + plan.menu.length) % plan.menu.length;
+  const dia = (deClave(f).getDay() + 6) % 7;
+  return { semana: indice + 1, dia, comidas: plan.menu[indice][dia] };
+}
+
+// ---------------------------------------------------------------------------
+// Plan cifrado: el link trae la clave en el fragmento, que nunca llega al servidor.
+// ---------------------------------------------------------------------------
+
+function b64aBytes(t) {
+  const normal = t.replace(/-/g, '+').replace(/_/g, '/');
+  const bin = atob(normal + '='.repeat((4 - (normal.length % 4)) % 4));
+  return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+}
+
+async function abrirPlanCifrado(claveTexto) {
+  const resp = await fetch('plan.cifrado.json', { cache: 'no-store' });
+  if (!resp.ok) throw new Error('sin archivo');
+  const sobre = await resp.json();
+  const clave = await crypto.subtle.importKey('raw', b64aBytes(claveTexto), { name: 'AES-GCM' }, false, ['decrypt']);
+  const plano = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64aBytes(sobre.iv) }, clave, b64aBytes(sobre.datos));
+  return saneaPlan(JSON.parse(new TextDecoder().decode(plano)));
+}
+
+function aplicarPlan(plan) {
+  datos.plan = plan;
+  const o = datos.objetivos;
+  for (const [k, v] of Object.entries(plan.objetivos)) if (v != null) o[k] = v;
+  if (o.frutasMax < o.frutasMin) o.frutasMax = o.frutasMin;
+  if (plan.desde) o.inicioMenu = lunesDe(plan.desde);
+  const fechas = new Set(datos.mediciones.map((m) => m.fecha));
+  for (const m of plan.mediciones) if (!fechas.has(m.fecha)) datos.mediciones.push({ ...m, id: nuevoId() });
+  datos.mediciones.sort((a, b) => a.fecha.localeCompare(b.fecha));
+  guardar();
+}
+
+async function revisarLinkDelPlan() {
+  const m = location.hash.match(/plan=([A-Za-z0-9_-]{43})/);
+  if (!m) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  try {
+    const plan = await abrirPlanCifrado(m[1]);
+    if (!plan) throw new Error('plan vacío');
+    aplicarPlan(plan);
+    estado.tab = 'plan';
+    render({ arriba: true });
+    avisar('Tu plan quedó guardado en este teléfono');
+  } catch (e) {
+    console.warn(e);
+    avisar('No se pudo abrir el plan con ese link.');
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Estado de la vista
 // ---------------------------------------------------------------------------
 
-const estado = { tab: 'hoy', fecha: hoyClave(), modoAnio: 'entreno', selAnio: null, rango: '4s' };
+const estado = { tab: 'hoy', fecha: hoyClave(), modoAnio: 'metas', selAnio: null, rango: '4s', semanaMenu: null };
 const vista = document.getElementById('vista');
 const hoja = document.getElementById('hoja');
 const avisoEl = document.getElementById('aviso');
 
 function render(opciones = {}) {
   const y = window.scrollY;
-  const vistas = { hoy: vistaHoy, ano: vistaAnio, progreso: vistaProgreso, ajustes: vistaAjustes };
+  const vistas = { hoy: vistaHoy, plan: vistaPlan, ano: vistaAnio, progreso: vistaProgreso, ajustes: vistaAjustes };
   vista.replaceChildren(vistas[estado.tab]());
   for (const b of document.querySelectorAll('.nav-boton')) {
     if (b.dataset.tab === estado.tab) b.setAttribute('aria-current', 'page');
     else b.removeAttribute('aria-current');
   }
-  if (opciones.arriba) window.scrollTo(0, 0);
-  else window.scrollTo(0, y);
+  window.scrollTo(0, opciones.arriba ? 0 : y);
 }
 
 function irA(tab, fecha) {
@@ -372,34 +558,28 @@ function irA(tab, fecha) {
 }
 
 // ---------------------------------------------------------------------------
-// Avisos
+// Avisos y hoja inferior
 // ---------------------------------------------------------------------------
 
 let avisoTimer = null;
 function avisar(texto, deshacer) {
   clearTimeout(avisoTimer);
-  avisoEl.replaceChildren(...[
+  reemplazar(avisoEl,
     h('span', null, texto),
-    deshacer && h('button', { type: 'button', class: 'aviso-boton', onclick: () => { deshacer(); avisoEl.classList.remove('visible'); } }, 'Deshacer'),
-  ].filter(Boolean));
+    deshacer && h('button', { type: 'button', class: 'aviso-boton', onclick: () => { deshacer(); avisoEl.classList.remove('visible'); } }, 'Deshacer'));
   avisoEl.classList.add('visible');
-  avisoTimer = setTimeout(() => avisoEl.classList.remove('visible'), deshacer ? 5000 : 2600);
+  avisoTimer = setTimeout(() => avisoEl.classList.remove('visible'), deshacer ? 5000 : 2800);
 }
 
-// ---------------------------------------------------------------------------
-// Hoja inferior
-// ---------------------------------------------------------------------------
-
-function abrirHoja(titulo, contenido) {
+function abrirHoja(titulo, contenido, sub) {
   hoja.setAttribute('aria-label', titulo);
-  hoja.replaceChildren(
+  reemplazar(hoja,
     h('div', { class: 'hoja-cuerpo' },
       h('div', { class: 'hoja-asa', 'aria-hidden': 'true' }),
       h('div', { class: 'hoja-cab' },
-        h('h2', { class: 'hoja-titulo' }, titulo),
-        h('button', { type: 'button', class: 'boton-icono', 'aria-label': 'Cerrar', onclick: cerrarHoja }, icono('mas', 'icono girado'))),
-      contenido),
-  );
+        h('div', null, sub && h('p', { class: 'sobre' }, sub), h('h2', { class: 'hoja-titulo' }, titulo)),
+        h('button', { type: 'button', class: 'boton-icono', 'aria-label': 'Cerrar', onclick: cerrarHoja }, icono('cruz'))),
+      contenido));
   if (!hoja.open) hoja.showModal();
 }
 
@@ -412,22 +592,17 @@ function cerrarHoja() {
   }, 180);
 }
 
-hoja.addEventListener('click', (e) => {
-  if (e.target === hoja) cerrarHoja();
-});
-hoja.addEventListener('cancel', (e) => {
-  e.preventDefault();
-  cerrarHoja();
-});
+hoja.addEventListener('click', (e) => { if (e.target === hoja) cerrarHoja(); });
+hoja.addEventListener('cancel', (e) => { e.preventDefault(); cerrarHoja(); });
 
 // ---------------------------------------------------------------------------
 // Piezas comunes
 // ---------------------------------------------------------------------------
 
-function medidor(valor, meta, etiqueta) {
+function medidor(valor, meta, etiqueta, pasado = false) {
   const p = meta > 0 ? Math.min(1, valor / meta) : 0;
   return h('div', { class: 'medidor', role: 'meter', 'aria-label': etiqueta, 'aria-valuemin': 0, 'aria-valuemax': meta, 'aria-valuenow': Math.min(valor, meta) },
-    h('div', { class: `medidor-relleno${valor > meta && meta > 0 ? ' pasado' : ''}`, style: { width: `${p * 100}%` } }));
+    h('div', { class: `medidor-relleno${pasado ? ' pasado' : ''}`, style: { width: `${p * 100}%` } }));
 }
 
 function paso(valor, texto, { menos, mas, etiqueta }) {
@@ -454,6 +629,12 @@ function campo(etiqueta, input, sufijo) {
     h('span', { class: 'campo-caja' }, input, sufijo && h('span', { class: 'campo-sufijo' }, sufijo)));
 }
 
+function marcaEstado(c) {
+  if (!c) return h('span', { class: 'marca vacia', 'aria-hidden': 'true' });
+  if (ESTADOS[c.estado].enPlan) return h('span', { class: 'marca ok', 'aria-hidden': 'true' }, icono('check'));
+  return h('span', { class: 'marca fuera', 'aria-hidden': 'true' }, icono('cruz'));
+}
+
 // ---------------------------------------------------------------------------
 // Vista Hoy
 // ---------------------------------------------------------------------------
@@ -461,13 +642,13 @@ function campo(etiqueta, input, sufijo) {
 function vistaHoy() {
   const f = estado.fecha;
   const d = diaDe(f);
-  const t = totales(d);
   return h('div', { class: 'pantalla hoy' },
     cabeceraDia(f),
     tiraSemana(f),
-    tarjetaResumen(f, d, t),
+    tarjetaResumen(f, d),
+    tarjetaComidas(f, d),
+    tarjetaHabitos(f, d),
     tarjetaEntreno(f, d),
-    tarjetaComidas(f, d, t),
     tarjetaCuerpo(f, d),
   );
 }
@@ -475,7 +656,7 @@ function vistaHoy() {
 function cabeceraDia(f) {
   const hoy = hoyClave();
   const diff = diasEntre(hoy, f);
-  const titulo = diff === 0 ? 'Hoy' : diff === -1 ? 'Ayer' : diff === 1 ? 'Mañana' : fechaLarga(f).replace(/^./, (c) => c.toUpperCase());
+  const titulo = diff === 0 ? 'Hoy' : diff === -1 ? 'Ayer' : diff === 1 ? 'Mañana' : mayuscula(fechaLarga(f));
   let sobre;
   if (f.startsWith(`${ANIO}-`)) sobre = `Día ${diaDelAnio(f)} de ${DIAS_ANIO}`;
   else if (f < `${ANIO}-01-01`) {
@@ -488,7 +669,7 @@ function cabeceraDia(f) {
     value: f,
     'aria-label': 'Elegir fecha',
     onchange: (e) => {
-      if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) {
+      if (esFecha(e.target.value)) {
         estado.fecha = e.target.value;
         render();
       }
@@ -525,54 +706,124 @@ function tiraSemana(f) {
     }));
 }
 
-function tarjetaResumen(f, d, t) {
+function tarjetaResumen(f, d) {
   const o = datos.objetivos;
-  const resta = o.kcal - t.kcal;
-  let nota;
-  if (t.kcal === 0) nota = 'Todavía no cargaste comidas.';
-  else if (o.modo === 'subir') nota = resta > 0 ? `Te faltan ${nf0.format(resta)} kcal` : `Pasaste la meta por ${nf0.format(-resta)} kcal`;
-  else if (resta >= 0) nota = `Te quedan ${nf0.format(resta)} kcal`;
-  else nota = `Te pasaste ${nf0.format(-resta)} kcal`;
+  const m = metasDe(f) || { cuenta: 0 };
+  const enPlan = comidasEnPlan(d);
+  const items = [
+    ['Comidas', `${enPlan}`, ` de ${MOMENTOS.length}`, enPlan, MOMENTOS.length, false],
+    ['Frutas', `${d.frutas}`, ` de ${o.frutasMin} a ${o.frutasMax}`, d.frutas, o.frutasMin, d.frutas > o.frutasMax],
+    ['Agua', `${d.agua}`, ` de ${o.agua} vasos`, d.agua, o.agua, false],
+    ['Pasos', d.pasos == null ? 'Sin dato' : nf0.format(d.pasos), d.pasos == null ? '' : ` de ${nf0.format(o.pasos)}`, d.pasos || 0, o.pasos, false],
+  ];
+  return h('section', { class: 'tarjeta resumen', 'aria-label': 'Metas del día' },
+    h('p', { class: 'etiqueta' }, 'Metas del día'),
+    h('div', { class: 'heroe' },
+      h('span', { class: 'heroe-num' }, String(m.cuenta)),
+      h('span', { class: 'heroe-de' }, 'de 4 cumplidas')),
+    h('div', { class: 'mini-medidores' }, items.map(([nombre, valor, de, actual, meta, pasado]) => h('div', { class: 'mini' },
+      h('div', { class: 'mini-cab' }, h('span', { class: 'etiqueta' }, nombre), h('span', { class: 'mini-valor' }, valor, de && h('span', { class: 'mini-de' }, de))),
+      medidor(actual, meta, nombre, pasado)))));
+}
+
+function tarjetaComidas(f, d) {
+  const menu = menuDe(f);
+  const plan = datos.plan;
+  return h('section', { class: 'tarjeta', 'aria-label': 'Comidas' },
+    h('div', { class: 'tarjeta-cab' },
+      h('h2', { class: 'tarjeta-titulo' }, 'Comidas'),
+      h('span', { class: 'tarjeta-sub' }, menu ? `Menú de la semana ${menu.semana}` : 'Tocá cada comida para registrarla')),
+    h('div', { class: 'comidas' }, MOMENTOS.map(([m, nombre]) => {
+      const c = d.comidas[m];
+      let sub;
+      if (c) sub = [ESTADOS[c.estado].nombre, c.detalle].filter(Boolean).join(': ');
+      else if (menu && menu.comidas[m]) sub = menu.comidas[m];
+      else sub = 'Sin registrar';
+      return h('button', { type: 'button', class: `fila-comida-plan${c ? ' registrada' : ''}`, onclick: () => hojaComida(f, m) },
+        h('span', { class: 'hora' }, (plan && plan.horarios[m]) || ''),
+        h('span', { class: 'fila-texto' },
+          h('span', { class: 'fila-titulo' }, nombre),
+          h('span', { class: `fila-sub${c ? '' : ' sugerencia'}` }, sub)),
+        marcaEstado(c));
+    })));
+}
+
+function tarjetaHabitos(f, d) {
+  const o = datos.objetivos;
+  const semana = semanaDe(f);
 
   const gotas = [];
-  const total = Math.max(o.agua, d.agua);
-  for (let i = 0; i < total; i++) {
+  const totalGotas = Math.max(o.agua, d.agua);
+  for (let i = 0; i < totalGotas; i++) {
     const llena = i < d.agua;
     gotas.push(h('button', {
       type: 'button',
-      class: `gota${llena ? ' llena' : ''}${i >= o.agua ? ' extra' : ''}`,
+      class: `ficha${llena ? ' llena' : ''}`,
       'aria-label': `${i + 1} ${i === 0 ? 'vaso' : 'vasos'}`,
       'aria-pressed': String(llena),
       onclick: () => cambiarDia(f, (dd) => { dd.agua = dd.agua === i + 1 ? i : i + 1; }),
     }, icono('gota')));
   }
-  gotas.push(h('button', { type: 'button', class: 'gota gota-mas', 'aria-label': 'Sumar un vaso', onclick: () => cambiarDia(f, (dd) => { dd.agua = Math.min(40, dd.agua + 1); }) }, icono('mas')));
+  gotas.push(h('button', { type: 'button', class: 'ficha ficha-mas', 'aria-label': 'Sumar un vaso', onclick: () => cambiarDia(f, (dd) => { dd.agua = Math.min(40, dd.agua + 1); }) }, icono('mas')));
 
-  return h('section', { class: 'tarjeta resumen', 'aria-label': 'Resumen del día' },
-    h('p', { class: 'etiqueta' }, 'Calorías'),
-    h('div', { class: 'heroe' },
-      h('span', { class: 'heroe-num' }, nf0.format(t.kcal)),
-      h('span', { class: 'heroe-de' }, `de ${nf0.format(o.kcal)} kcal`)),
-    medidor(t.kcal, o.kcal, 'Calorías del día'),
-    h('p', { class: 'nota' }, nota),
-    h('div', { class: 'mini-medidores' },
-      h('div', { class: 'mini' },
-        h('div', { class: 'mini-cab' }, h('span', { class: 'etiqueta' }, 'Proteína'), h('span', { class: 'mini-valor' }, `${nf0.format(t.prot)}`, h('span', { class: 'mini-de' }, ` / ${o.prot} g`))),
-        medidor(t.prot, o.prot, 'Proteína del día')),
-      h('div', { class: 'mini' },
-        h('div', { class: 'mini-cab' }, h('span', { class: 'etiqueta' }, 'Sueño'), h('span', { class: 'mini-valor' }, d.sueno == null ? 'Sin dato' : nf1.format(d.sueno), d.sueno == null ? null : h('span', { class: 'mini-de' }, ` / ${nf1.format(o.sueno)} h`))),
-        medidor(d.sueno || 0, o.sueno, 'Horas de sueño'))),
-    h('div', { class: 'agua' },
-      h('div', { class: 'mini-cab' }, h('span', { class: 'etiqueta' }, 'Agua'), h('span', { class: 'mini-valor' }, `${d.agua}`, h('span', { class: 'mini-de' }, ` de ${o.agua} vasos`))),
-      h('div', { class: 'gotas', style: { gridTemplateColumns: `repeat(${Math.min(gotas.length, 10)}, minmax(0, 1fr))` } }, gotas)));
+  const frutas = [];
+  const totalFrutas = Math.max(o.frutasMax, d.frutas);
+  for (let i = 0; i < totalFrutas; i++) {
+    const llena = i < d.frutas;
+    frutas.push(h('button', {
+      type: 'button',
+      class: `ficha${llena ? ' llena' : ''}${i >= o.frutasMax ? ' pasada' : ''}`,
+      'aria-label': `${i + 1} ${i === 0 ? 'fruta' : 'frutas'}`,
+      'aria-pressed': String(llena),
+      onclick: () => cambiarDia(f, (dd) => { dd.frutas = dd.frutas === i + 1 ? i : i + 1; }),
+    }, icono('fruta')));
+  }
+  frutas.push(h('button', { type: 'button', class: 'ficha ficha-mas', 'aria-label': 'Sumar una fruta', onclick: () => cambiarDia(f, (dd) => { dd.frutas = Math.min(20, dd.frutas + 1); }) }, icono('mas')));
+
+  const columnas = (n) => ({ gridTemplateColumns: `repeat(${Math.min(n, 10)}, minmax(0, 1fr))` });
+  const inputPasos = h('input', {
+    type: 'text',
+    inputmode: 'numeric',
+    autocomplete: 'off',
+    class: 'campo-input',
+    placeholder: 'Sin dato',
+    value: d.pasos == null ? '' : nf0.format(d.pasos),
+    'aria-label': 'Pasos del día',
+    onchange: (e) => {
+      const v = leerEntero(e.target.value);
+      cambiarDia(f, (dd) => { dd.pasos = v == null ? null : num(v, 0, 100000, 0); });
+    },
+    onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); },
+  });
+
+  return h('section', { class: 'tarjeta', 'aria-label': 'Hábitos' },
+    h('div', { class: 'tarjeta-cab' }, h('h2', { class: 'tarjeta-titulo' }, 'Hábitos')),
+    h('div', { class: 'habito' },
+      h('div', { class: 'mini-cab' }, h('span', { class: 'fila-titulo' }, 'Agua'), h('span', { class: 'mini-de' }, `${d.agua} de ${o.agua} vasos, ${nf1.format((d.agua * 250) / 1000)} de ${nf1.format((o.agua * 250) / 1000)} litros`)),
+      h('div', { class: 'fichas', style: columnas(gotas.length) }, gotas)),
+    h('div', { class: 'habito' },
+      h('div', { class: 'mini-cab' }, h('span', { class: 'fila-titulo' }, 'Frutas'), h('span', { class: 'mini-de' }, `${d.frutas}, la meta es de ${o.frutasMin} a ${o.frutasMax}`)),
+      h('div', { class: 'fichas', style: columnas(frutas.length) }, frutas)),
+    h('div', { class: 'habito fila-cuerpo' },
+      h('div', null, h('p', { class: 'fila-titulo' }, 'Pasos'), h('p', { class: 'fila-sub' }, `Meta de ${nf0.format(o.pasos)}. Copialos de Salud.`)),
+      h('span', { class: 'campo-caja compacto' }, inputPasos)),
+    h('div', { class: 'habito fila-cuerpo' },
+      h('div', null, h('p', { class: 'fila-titulo' }, 'Palta'), h('p', { class: 'fila-sub' }, `${semana.palta} de ${o.palta} esta semana`)),
+      h('button', {
+        type: 'button',
+        class: `interruptor${d.palta ? ' activo' : ''}`,
+        role: 'switch',
+        'aria-checked': String(d.palta),
+        'aria-label': 'Comí palta hoy',
+        onclick: () => cambiarDia(f, (dd) => { dd.palta = !dd.palta; }),
+      }, h('span', { class: 'interruptor-bola' }))));
 }
 
 function tarjetaEntreno(f, d) {
   const o = datos.objetivos;
-  const hechos = diasEntrenoSemana(f);
+  const semana = semanaDe(f);
   const peso = pesoHasta(f);
   const lista = d.entrenos.map((e) => {
-    const dep = DEPORTES[e.tipo];
     const quema = kcalQuemadas(e, peso);
     const detalle = [INTENSIDADES[e.intensidad].nombre];
     if (e.km) detalle.push(`${nf1.format(e.km)} km`);
@@ -580,7 +831,7 @@ function tarjetaEntreno(f, d) {
     return h('button', { type: 'button', class: 'fila-entreno', onclick: () => hojaEntreno(f, e) },
       h('span', { class: 'disco' }, icono(e.tipo)),
       h('span', { class: 'fila-texto' },
-        h('span', { class: 'fila-titulo' }, `${dep.nombre} · ${e.min} min`),
+        h('span', { class: 'fila-titulo' }, `${DEPORTES[e.tipo].nombre} · ${e.min} min`),
         h('span', { class: 'fila-sub' }, detalle.join(' · ')),
         e.nota && h('span', { class: 'fila-nota' }, e.nota)),
       icono('der', 'icono chico'));
@@ -588,39 +839,21 @@ function tarjetaEntreno(f, d) {
   return h('section', { class: 'tarjeta', 'aria-label': 'Entreno' },
     h('div', { class: 'tarjeta-cab' },
       h('h2', { class: 'tarjeta-titulo' }, 'Entreno'),
-      h('span', { class: 'tarjeta-sub' }, `${hechos} de ${o.diasEntreno} días esta semana`)),
-    h('div', { class: 'pildoras', 'aria-hidden': 'true' },
-      Array.from({ length: Math.max(o.diasEntreno, hechos) }, (_, i) => h('span', { class: `pildora${i < hechos ? ' llena' : ''}` }))),
+      h('span', { class: 'tarjeta-sub' }, `${semana.dias} de ${o.diasEntreno} días esta semana`)),
+    o.fuerza > 0 && h('div', { class: 'meta-semana' },
+      h('div', { class: 'mini-cab' }, h('span', { class: 'etiqueta' }, 'Fuerza esta semana'), h('span', { class: 'mini-valor' }, `${semana.fuerza}`, h('span', { class: 'mini-de' }, ` de ${o.fuerza}`))),
+      h('div', { class: 'pildoras', 'aria-hidden': 'true' },
+        Array.from({ length: Math.max(o.fuerza, semana.fuerza) }, (_, i) => h('span', { class: `pildora${i < semana.fuerza ? ' llena' : ''}` })))),
     lista.length ? h('div', { class: 'lista' }, lista) : h('p', { class: 'vacio' }, 'Sin entreno este día.'),
     h('button', { type: 'button', class: 'boton boton-principal', onclick: () => hojaEntreno(f) }, icono('mas'), 'Registrar entreno'));
 }
 
-function tarjetaComidas(f, d, t) {
-  return h('section', { class: 'tarjeta', 'aria-label': 'Comidas' },
-    h('div', { class: 'tarjeta-cab' },
-      h('h2', { class: 'tarjeta-titulo' }, 'Comidas'),
-      h('span', { class: 'tarjeta-sub' }, `${nf0.format(t.kcal)} kcal · ${nf0.format(t.prot)} g de proteína`)),
-    MOMENTOS.map(([m, nombre]) => {
-      const items = d.comidas[m];
-      const kcal = Math.round(items.reduce((a, i) => a + i.kcal * i.cant, 0));
-      return h('div', { class: 'momento' },
-        h('div', { class: 'momento-cab' },
-          h('span', { class: 'momento-nombre' }, nombre),
-          kcal > 0 && h('span', { class: 'momento-kcal' }, `${nf0.format(kcal)} kcal`),
-          h('button', { type: 'button', class: 'boton-icono chico', 'aria-label': `Agregar a ${nombre.toLowerCase()}`, onclick: () => hojaComida(f, m) }, icono('mas'))),
-        items.length > 0 && h('div', { class: 'items' }, items.map((i) => h('button', { type: 'button', class: 'item', onclick: () => hojaItem(f, m, i) },
-          h('span', { class: 'item-nombre' }, i.nombre, i.cant !== 1 && h('span', { class: 'item-cant' }, ` ×${nf1.format(i.cant)}`)),
-          h('span', { class: 'item-kcal' }, `${nf0.format(Math.round(i.kcal * i.cant))} kcal`)))));
-    }));
-}
-
 function tarjetaCuerpo(f, d) {
   const o = datos.objetivos;
-  const primer = fechasOrdenadas().find((k) => k.startsWith(`${ANIO}-`) && datos.dias[k].peso != null);
+  const pesos = pesosOrdenados();
   let delta = null;
-  if (d.peso != null && primer && primer < f) {
-    const dif = d.peso - datos.dias[primer].peso;
-    delta = `${dif > 0 ? '+' : dif < 0 ? '−' : ''}${nf1.format(Math.abs(dif))} kg desde el ${fechaCorta(primer)}`;
+  if (d.peso != null && pesos.length && pesos[0].k < f) {
+    delta = `${conSigno(d.peso - pesos[0].valor)} kg desde el ${fechaCorta(pesos[0].k)}`;
   }
   const inputPeso = h('input', {
     type: 'text',
@@ -636,9 +869,8 @@ function tarjetaCuerpo(f, d) {
     },
     onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); },
   });
-  const cambiarSueno = (delta) => cambiarDia(f, (dd) => {
-    const base = dd.sueno == null ? o.sueno : dd.sueno + delta;
-    dd.sueno = num(base, 0, 16, 1);
+  const cambiarSueno = (dif) => cambiarDia(f, (dd) => {
+    dd.sueno = num(dd.sueno == null ? o.sueno : dd.sueno + dif, 0, 16, 1);
   });
   return h('section', { class: 'tarjeta', 'aria-label': 'Cuerpo' },
     h('div', { class: 'tarjeta-cab' }, h('h2', { class: 'tarjeta-titulo' }, 'Cuerpo')),
@@ -652,168 +884,65 @@ function tarjetaCuerpo(f, d) {
 }
 
 // ---------------------------------------------------------------------------
-// Hojas: comidas
+// Hoja: comida
 // ---------------------------------------------------------------------------
 
-function momentoPorHora() {
-  const hr = new Date().getHours();
-  if (hr < 11) return 'desayuno';
-  if (hr < 15) return 'almuerzo';
-  if (hr < 19) return 'merienda';
-  return 'cena';
-}
+function hojaComida(f, m) {
+  const nombre = MOMENTOS.find(([k]) => k === m)[1];
+  const plan = datos.plan;
+  const menu = menuDe(f);
+  const actual = diaDe(f).comidas[m];
+  let nota = actual && actual.estado === 'fuera' ? actual.detalle : '';
 
-function registrarUso(c) {
-  const clave = normalizar(c.nombre);
-  const existente = datos.comidas.find((x) => normalizar(x.nombre) === clave);
-  if (existente) {
-    existente.usos += 1;
-    existente.kcal = c.kcal;
-    existente.prot = c.prot;
-    existente.porcion = c.porcion;
-  } else datos.comidas.push({ nombre: c.nombre, porcion: c.porcion || '', kcal: c.kcal, prot: c.prot, usos: 1 });
-}
+  const registrar = (c) => {
+    const previa = diaDe(f).comidas[m];
+    cerrarHoja();
+    cambiarDia(f, (d) => { d.comidas[m] = saneaComida(c); });
+    avisar(`${nombre}: ${ESTADOS[c.estado].nombre.toLowerCase()}`, () => cambiarDia(f, (d) => { d.comidas[m] = previa; }));
+  };
 
-function agregarComida(f, m, c) {
-  const item = saneaItem({ ...c, id: nuevoId(), cant: 1 });
-  registrarUso(item);
-  cambiarDia(f, (d) => d.comidas[m].push(item));
-  const nombreMomento = MOMENTOS.find(([k]) => k === m)[1].toLowerCase();
-  avisar(`${item.nombre} en ${nombreMomento}`, () => cambiarDia(f, (d) => { d.comidas[m] = d.comidas[m].filter((x) => x.id !== item.id); }));
-}
-
-function hojaComida(f, momentoInicial) {
-  let m = momentoInicial || momentoPorHora();
-  let q = '';
-  const lista = h('div', { class: 'lista-comidas' });
-  const chips = h('div', { class: 'chips' });
-
-  function pintarChips() {
-    chips.replaceChildren(...MOMENTOS.map(([k, nombre]) => h('button', {
+  const partes = [];
+  const menuHoy = menu && menu.comidas[m];
+  if (menuHoy) {
+    partes.push(h('div', { class: 'bloque-menu' },
+      h('p', { class: 'etiqueta' }, `Menú del día, semana ${menu.semana}`),
+      h('p', { class: 'bloque-menu-texto' }, menuHoy),
+      h('button', { type: 'button', class: 'boton boton-principal', onclick: () => registrar({ estado: 'menu', detalle: menuHoy }) }, icono('check'), 'Comí esto')));
+  }
+  const opciones = plan ? plan.opciones[m] : [];
+  if (opciones.length) {
+    partes.push(h('p', { class: 'etiqueta separador' }, menuHoy ? 'O una opción del plan' : 'Opciones del plan'));
+    partes.push(...opciones.map((o) => h('button', {
       type: 'button',
-      class: `chip${k === m ? ' activo' : ''}`,
-      'aria-pressed': String(k === m),
-      onclick: () => { m = k; pintarChips(); },
-    }, nombre)));
+      class: `fila-opcion${actual && actual.estado === 'opcion' && actual.detalle === o.titulo ? ' activa' : ''}`,
+      onclick: () => registrar({ estado: 'opcion', detalle: o.titulo }),
+    },
+    h('span', { class: 'fila-texto' }, h('span', { class: 'fila-titulo' }, o.titulo), h('span', { class: 'fila-sub' }, o.detalle)),
+    h('span', { class: 'disco chico' }, icono('check')))));
+  } else if (!menuHoy) {
+    partes.push(h('button', { type: 'button', class: 'boton boton-principal', onclick: () => registrar({ estado: 'opcion', detalle: '' }) }, icono('check'), 'Comí según lo planeado'));
+  }
+  if (plan && plan.notas[m]) partes.push(h('p', { class: 'nota-plan' }, plan.notas[m]));
+
+  partes.push(h('p', { class: 'etiqueta separador' }, 'Si te saliste del plan'));
+  partes.push(campo('Qué comiste', h('input', {
+    type: 'text', class: 'campo-input', maxlength: 160, autocomplete: 'off', placeholder: 'Asado con amigos', value: nota, oninput: (e) => { nota = e.target.value; },
+  })));
+  partes.push(h('button', { type: 'button', class: 'boton', onclick: () => registrar({ estado: 'fuera', detalle: nota }) }, 'Registrar fuera del plan'));
+  if (actual) {
+    partes.push(h('button', {
+      type: 'button',
+      class: 'boton boton-peligro',
+      onclick: () => {
+        cerrarHoja();
+        cambiarDia(f, (d) => { d.comidas[m] = null; });
+        avisar(`Borraste el registro de ${nombre.toLowerCase()}`, () => cambiarDia(f, (d) => { d.comidas[m] = actual; }));
+      },
+    }, 'Borrar el registro'));
   }
 
-  function filaComida(c) {
-    return h('button', { type: 'button', class: 'fila-comida', onclick: () => { cerrarHoja(); agregarComida(f, m, c); } },
-      h('span', { class: 'fila-texto' },
-        h('span', { class: 'fila-titulo' }, c.nombre),
-        h('span', { class: 'fila-sub' }, [c.porcion, `${nf0.format(c.kcal)} kcal`, `${nf1.format(c.prot)} g prot`].filter(Boolean).join(' · '))),
-      h('span', { class: 'disco chico' }, icono('mas')));
-  }
-
-  function pintarLista() {
-    const nq = normalizar(q);
-    const propias = datos.comidas.filter((c) => !nq || normalizar(c.nombre).includes(nq)).sort((a, b) => b.usos - a.usos).slice(0, 30);
-    const nombresPropios = new Set(datos.comidas.map((c) => normalizar(c.nombre)));
-    const comunes = COMIDAS_COMUNES.filter((c) => !nombresPropios.has(normalizar(c.nombre)) && (!nq || normalizar(c.nombre).includes(nq))).slice(0, 40);
-    const partes = [];
-    if (q.trim()) {
-      partes.push(h('button', { type: 'button', class: 'fila-comida crear', onclick: () => hojaNuevaComida(f, m, q.trim()) },
-        h('span', { class: 'fila-texto' }, h('span', { class: 'fila-titulo' }, `Crear "${q.trim()}"`), h('span', { class: 'fila-sub' }, 'Con tus calorías y proteína')),
-        h('span', { class: 'disco chico' }, icono('mas'))));
-    }
-    if (propias.length) partes.push(h('p', { class: 'etiqueta separador' }, 'Tus comidas'), ...propias.map(filaComida));
-    if (comunes.length) partes.push(h('p', { class: 'etiqueta separador' }, 'Comunes, valores aproximados'), ...comunes.map(filaComida));
-    if (!q.trim()) partes.push(h('button', { type: 'button', class: 'enlace', onclick: () => hojaNuevaComida(f, m, '') }, 'Crear una comida nueva'));
-    lista.replaceChildren(...partes);
-  }
-
-  const buscador = h('label', { class: 'buscador' },
-    icono('buscar'),
-    h('input', {
-      type: 'search',
-      class: 'buscador-input',
-      placeholder: 'Buscar o escribir una comida',
-      autocomplete: 'off',
-      enterkeyhint: 'search',
-      'aria-label': 'Buscar comida',
-      oninput: (e) => { q = e.target.value.slice(0, 60); pintarLista(); },
-    }));
-
-  pintarChips();
-  pintarLista();
-  abrirHoja('Agregar comida', h('div', { class: 'hoja-contenido' }, chips, buscador, lista));
-}
-
-function hojaNuevaComida(f, m, nombreInicial) {
-  const valores = { nombre: nombreInicial, porcion: '', kcal: '', prot: '' };
-  const error = h('p', { class: 'error', role: 'alert' });
-  const entrada = (clave, props) => h('input', {
-    class: 'campo-input',
-    autocomplete: 'off',
-    value: valores[clave],
-    oninput: (e) => { valores[clave] = e.target.value; },
-    ...props,
-  });
-  const guardarNueva = () => {
-    const nombre = txt(valores.nombre);
-    const kcal = leerEntero(valores.kcal);
-    if (!nombre) { error.textContent = 'Poné un nombre.'; return; }
-    if (kcal == null) { error.textContent = 'Poné las calorías de una porción.'; return; }
-    cerrarHoja();
-    agregarComida(f, m, { nombre, porcion: txt(valores.porcion, 40), kcal: num(kcal, 0, 3000, 0), prot: num(leerDecimal(valores.prot) ?? 0, 0, 300, 1) });
-  };
-  abrirHoja('Nueva comida', h('div', { class: 'hoja-contenido formulario' },
-    campo('Nombre', entrada('nombre', { type: 'text', placeholder: 'Ensalada de pollo', maxlength: 60 })),
-    campo('Porción', entrada('porcion', { type: 'text', placeholder: '1 plato', maxlength: 40 })),
-    h('div', { class: 'dos-columnas' },
-      campo('Calorías', entrada('kcal', { type: 'text', inputmode: 'numeric', placeholder: '450' }), 'kcal'),
-      campo('Proteína', entrada('prot', { type: 'text', inputmode: 'decimal', placeholder: '30' }), 'g')),
-    error,
-    h('button', { type: 'button', class: 'boton boton-principal', onclick: guardarNueva }, 'Guardar y agregar')));
-}
-
-function hojaItem(f, m, item) {
-  const v = { cant: item.cant, kcal: String(item.kcal), prot: nf1.format(item.prot) };
-  const total = h('p', { class: 'total-item' });
-  const valorCant = h('output', { class: 'paso-valor' });
-  const pintar = () => {
-    const kcal = leerEntero(v.kcal) ?? 0;
-    const prot = leerDecimal(v.prot) ?? 0;
-    valorCant.textContent = `×${nf1.format(v.cant)}`;
-    total.textContent = `${nf0.format(Math.round(kcal * v.cant))} kcal y ${nf0.format(Math.round(prot * v.cant))} g de proteína`;
-  };
-  const cambiarCant = (d) => { v.cant = Math.min(20, Math.max(0.5, Math.round((v.cant + d) * 2) / 2)); pintar(); };
-  const entrada = (clave, props) => h('input', { class: 'campo-input', autocomplete: 'off', value: v[clave], oninput: (e) => { v[clave] = e.target.value; pintar(); }, ...props });
-  const guardarItem = () => {
-    cerrarHoja();
-    cambiarDia(f, (d) => {
-      const it = d.comidas[m].find((x) => x.id === item.id);
-      if (!it) return;
-      it.cant = v.cant;
-      it.kcal = num(leerEntero(v.kcal) ?? it.kcal, 0, 3000, 0);
-      it.prot = num(leerDecimal(v.prot) ?? it.prot, 0, 300, 1);
-    });
-  };
-  const borrarItem = () => {
-    cerrarHoja();
-    let copia = null;
-    let pos = -1;
-    cambiarDia(f, (d) => {
-      pos = d.comidas[m].findIndex((x) => x.id === item.id);
-      if (pos >= 0) copia = d.comidas[m].splice(pos, 1)[0];
-    });
-    if (copia) avisar(`Borraste ${copia.nombre}`, () => cambiarDia(f, (d) => d.comidas[m].splice(pos, 0, copia)));
-  };
-  pintar();
-  abrirHoja(item.nombre, h('div', { class: 'hoja-contenido formulario' },
-    item.porcion && h('p', { class: 'fila-sub' }, `${item.porcion.replace(/^./, (c) => c.toUpperCase())} por porción`),
-    h('div', { class: 'fila-cuerpo' },
-      h('p', { class: 'fila-titulo' }, 'Cantidad'),
-      h('div', { class: 'paso' },
-        h('button', { type: 'button', class: 'paso-boton', 'aria-label': 'Restar media porción', onclick: () => cambiarCant(-0.5) }, icono('menos')),
-        valorCant,
-        h('button', { type: 'button', class: 'paso-boton', 'aria-label': 'Sumar media porción', onclick: () => cambiarCant(0.5) }, icono('mas')))),
-    h('div', { class: 'dos-columnas' },
-      campo('Calorías por porción', entrada('kcal', { type: 'text', inputmode: 'numeric' }), 'kcal'),
-      campo('Proteína por porción', entrada('prot', { type: 'text', inputmode: 'decimal' }), 'g')),
-    total,
-    h('button', { type: 'button', class: 'boton boton-principal', onclick: guardarItem }, 'Guardar'),
-    h('button', { type: 'button', class: 'boton boton-peligro', onclick: borrarItem }, 'Borrar de este día')));
+  const hora = plan && plan.horarios[m];
+  abrirHoja(nombre, h('div', { class: 'hoja-contenido formulario' }, partes), [hora, fechaConDia(f)].filter(Boolean).join(' · '));
 }
 
 // ---------------------------------------------------------------------------
@@ -830,12 +959,12 @@ function hojaEntreno(f, existente) {
   })();
   const v = existente
     ? { ...existente, km: existente.km == null ? '' : nf1.format(existente.km) }
-    : { tipo: ultimo ? ultimo.tipo : 'correr', min: ultimo ? ultimo.min : 45, intensidad: 'media', km: '', nota: '' };
+    : { tipo: ultimo ? ultimo.tipo : 'fuerza', min: ultimo ? ultimo.min : 60, intensidad: 'media', km: '', nota: '' };
   const cuerpo = h('div', { class: 'hoja-contenido formulario' });
 
   function pintar() {
     const dep = DEPORTES[v.tipo];
-    cuerpo.replaceChildren(...[
+    reemplazar(cuerpo,
       h('div', { class: 'grilla-deportes', role: 'radiogroup', 'aria-label': 'Deporte' },
         Object.entries(DEPORTES).map(([k, d]) => h('button', {
           type: 'button',
@@ -850,20 +979,19 @@ function hojaEntreno(f, existente) {
           h('button', { type: 'button', class: 'paso-boton', 'aria-label': 'Restar 5 minutos', onclick: () => { v.min = Math.max(5, v.min - 5); pintar(); } }, icono('menos')),
           h('output', { class: 'paso-valor' }, `${v.min} min`),
           h('button', { type: 'button', class: 'paso-boton', 'aria-label': 'Sumar 5 minutos', onclick: () => { v.min = Math.min(600, v.min + 5); pintar(); } }, icono('mas')))),
-      h('div', { class: 'chips' }, [20, 30, 45, 60, 90].map((n) => h('button', {
+      h('div', { class: 'chips' }, [30, 45, 60, 75, 90].map((n) => h('button', {
         type: 'button', class: `chip${v.min === n ? ' activo' : ''}`, 'aria-pressed': String(v.min === n), onclick: () => { v.min = n; pintar(); },
-      }, `${n} min`))),
+      }, `${n}`))),
       h('p', { class: 'etiqueta' }, 'Intensidad'),
       segmentado(Object.entries(INTENSIDADES).map(([k, i]) => [k, i.nombre]), v.intensidad, (k) => { v.intensidad = k; pintar(); }, 'Intensidad'),
       dep.distancia && campo('Distancia', h('input', {
         type: 'text', inputmode: 'decimal', class: 'campo-input', autocomplete: 'off', placeholder: '0', value: v.km, oninput: (e) => { v.km = e.target.value; },
       }), 'km'),
       campo('Nota', h('input', {
-        type: 'text', class: 'campo-input', maxlength: 80, autocomplete: 'off', placeholder: 'Cómo te sentiste, ritmo, rutina', value: v.nota, oninput: (e) => { v.nota = e.target.value; },
+        type: 'text', class: 'campo-input', maxlength: 80, autocomplete: 'off', placeholder: 'Rutina, ritmo, cómo te sentiste', value: v.nota, oninput: (e) => { v.nota = e.target.value; },
       })),
       h('button', { type: 'button', class: 'boton boton-principal', onclick: guardarEntreno }, existente ? 'Guardar' : 'Registrar'),
-      existente && h('button', { type: 'button', class: 'boton boton-peligro', onclick: borrarEntreno }, 'Borrar entreno'),
-    ].filter(Boolean));
+      existente && h('button', { type: 'button', class: 'boton boton-peligro', onclick: borrarEntreno }, 'Borrar entreno'));
   }
 
   function guardarEntreno() {
@@ -875,7 +1003,7 @@ function hojaEntreno(f, existente) {
       if (i >= 0) d.entrenos[i] = e;
       else d.entrenos.push(e);
     });
-    if (!existente) avisar(`${DEPORTES[e.tipo].nombre}, ${e.min} min registrado`, () => cambiarDia(f, (d) => { d.entrenos = d.entrenos.filter((x) => x.id !== e.id); }));
+    if (!existente) avisar(`${DEPORTES[e.tipo].nombre}, ${e.min} min`, () => cambiarDia(f, (d) => { d.entrenos = d.entrenos.filter((x) => x.id !== e.id); }));
   }
 
   function borrarEntreno() {
@@ -889,7 +1017,60 @@ function hojaEntreno(f, existente) {
   }
 
   pintar();
-  abrirHoja(existente ? 'Editar entreno' : 'Registrar entreno', cuerpo);
+  abrirHoja(existente ? 'Editar entreno' : 'Registrar entreno', cuerpo, fechaConDia(f));
+}
+
+// ---------------------------------------------------------------------------
+// Vista Plan
+// ---------------------------------------------------------------------------
+
+function vistaPlan() {
+  const plan = datos.plan;
+  if (!plan) {
+    return h('div', { class: 'pantalla plan' },
+      h('header', { class: 'cabecera' }, h('div', { class: 'cabecera-texto' }, h('p', { class: 'sobre' }, 'Nutrición'), h('h1', { class: 'titulo' }, 'Plan'))),
+      h('section', { class: 'tarjeta vacia-plan' },
+        h('span', { class: 'disco' }, icono('candado')),
+        h('h2', { class: 'tarjeta-titulo' }, 'Todavía no hay un plan en este teléfono'),
+        h('p', { class: 'texto' }, 'El plan se abre con el link personal que tiene la clave. Abrilo desde este teléfono y queda guardado acá.')));
+  }
+  const hoy = hoyClave();
+  const menuHoy = menuDe(hoy);
+  const semana = estado.semanaMenu || (menuHoy ? menuHoy.semana : 1);
+  const diaHoy = (deClave(hoy).getDay() + 6) % 7;
+  const esHoy = (i) => menuHoy && semana === menuHoy.semana && i === diaHoy;
+
+  return h('div', { class: 'pantalla plan' },
+    h('header', { class: 'cabecera' }, h('div', { class: 'cabecera-texto' },
+      h('p', { class: 'sobre' }, 'Nutrición'),
+      h('h1', { class: 'titulo' }, 'Plan'),
+      h('p', { class: 'bajada' }, [plan.profesional, plan.desde && `plan del ${fechaConAnio(plan.desde)}`].filter(Boolean).join(', ')))),
+    h('section', { class: 'tarjeta', 'aria-label': 'Horarios' },
+      h('h2', { class: 'tarjeta-titulo' }, 'Horarios'),
+      h('div', { class: 'horarios' }, MOMENTOS.map(([m, nombre]) => h('div', { class: 'horario' },
+        h('span', { class: 'horario-hora' }, plan.horarios[m] || '·'),
+        h('span', { class: 'horario-nombre' }, nombre))))),
+    plan.menu.length > 0 && h('section', { class: 'tarjeta', 'aria-label': 'Menú semanal' },
+      h('div', { class: 'tarjeta-cab' }, h('h2', { class: 'tarjeta-titulo' }, 'Menú semanal'), menuHoy && h('span', { class: 'tarjeta-sub' }, `Esta semana toca la ${menuHoy.semana}`)),
+      plan.menu.length > 1 && segmentado(plan.menu.map((_, i) => [i + 1, `Semana ${i + 1}`]), semana, (k) => { estado.semanaMenu = k; render(); }, 'Semana del menú'),
+      h('div', { class: 'menu-dias' }, plan.menu[semana - 1].map((dia, i) => h('details', { class: 'menu-dia', open: esHoy(i) },
+        h('summary', null, h('span', null, DIAS_SEMANA[i]), esHoy(i) && h('span', { class: 'chip-hoy' }, 'Hoy')),
+        h('dl', { class: 'menu-lista' }, MOMENTOS.map(([m, nombre]) => [h('dt', null, nombre), h('dd', null, dia[m] || 'Libre dentro del plan')])))))),
+    MOMENTOS.filter(([m]) => m !== 'merienda' && plan.opciones[m].length).map(([m, nombre]) => h('section', { class: 'tarjeta', 'aria-label': `Opciones de ${nombre}` },
+      h('div', { class: 'tarjeta-cab' },
+        h('h2', { class: 'tarjeta-titulo' }, m === 'desayuno' ? 'Desayuno y merienda' : nombre),
+        h('span', { class: 'tarjeta-sub' }, m === 'desayuno' ? [plan.horarios.desayuno, plan.horarios.merienda].filter(Boolean).join(' y ') : plan.horarios[m])),
+      h('ol', { class: 'opciones' }, plan.opciones[m].map((o) => h('li', null, h('p', { class: 'fila-titulo' }, o.titulo), h('p', { class: 'fila-sub' }, o.detalle)))),
+      plan.notas[m] && h('p', { class: 'nota-plan' }, plan.notas[m]))),
+    plan.entreComidas.length > 0 && h('section', { class: 'tarjeta', 'aria-label': 'Entre comidas' },
+      h('h2', { class: 'tarjeta-titulo' }, 'Entre comidas, si tenés hambre'),
+      h('ul', { class: 'lista-simple' }, plan.entreComidas.map((t) => h('li', null, t)))),
+    plan.alimentos.map((a) => h('details', { class: 'tarjeta tabla-detalle' },
+      h('summary', null, a.titulo),
+      h('p', { class: 'texto' }, a.texto))),
+    plan.recomendaciones.length > 0 && h('section', { class: 'tarjeta', 'aria-label': 'Recomendaciones' },
+      h('h2', { class: 'tarjeta-titulo' }, 'Recomendaciones'),
+      h('ul', { class: 'lista-simple' }, plan.recomendaciones.map((t) => h('li', null, t)))));
 }
 
 // ---------------------------------------------------------------------------
@@ -898,51 +1079,41 @@ function hojaEntreno(f, existente) {
 
 function resumenAnio() {
   const hoy = hoyClave();
-  let diasEntreno = 0;
-  let minutos = 0;
-  let km = 0;
-  let diasMetas = 0;
-  let diasConDatos = 0;
-  const semanas = {};
-  let primerPeso = null;
-  let ultimoPeso = null;
+  const r = { diasEntreno: 0, minutos: 0, km: 0, fuerza: 0, diasMetas: 0, comidas: 0, comidasEnPlan: 0 };
+  const fuerzaSemana = {};
   for (const k of fechasOrdenadas()) {
     if (!k.startsWith(`${ANIO}-`)) continue;
     const d = datos.dias[k];
-    const t = totales(d);
-    diasConDatos++;
-    if (d.entrenos.length) {
-      diasEntreno++;
-      const l = lunesDe(k);
-      semanas[l] = (semanas[l] || 0) + 1;
-    }
-    minutos += t.minutos;
-    km += t.km;
-    if (metasDe(k).cuenta === 4) diasMetas++;
-    if (d.peso != null) {
-      if (!primerPeso) primerPeso = { k, peso: d.peso };
-      ultimoPeso = { k, peso: d.peso };
-    }
+    if (d.entrenos.length) r.diasEntreno++;
+    r.minutos += minutosDe(d);
+    r.km += kmDe(d);
+    const f = d.entrenos.filter((e) => e.tipo === 'fuerza').length;
+    r.fuerza += f;
+    const l = lunesDe(k);
+    fuerzaSemana[l] = (fuerzaSemana[l] || 0) + f;
+    if (metasDe(k).cuenta === 4) r.diasMetas++;
+    r.comidas += comidasRegistradas(d);
+    r.comidasEnPlan += comidasEnPlan(d);
   }
-  const meta = datos.objetivos.diasEntreno;
-  const inicio = lunesDe(`${ANIO}-01-01`);
-  let semanasPasadas = 0;
-  let semanasCumplidas = 0;
+  r.semanasPasadas = 0;
+  r.semanasCumplidas = 0;
+  const meta = datos.objetivos.fuerza;
   const limite = hoy < `${ANIO}-01-01` ? null : hoy > `${ANIO}-12-31` ? `${ANIO}-12-31` : hoy;
-  if (limite) {
-    for (let l = inicio; l <= limite; l = sumarDias(l, 7)) {
-      const hecho = (semanas[l] || 0) >= meta;
+  if (limite && meta > 0) {
+    for (let l = lunesDe(`${ANIO}-01-01`); l <= limite; l = sumarDias(l, 7)) {
+      const hecho = (fuerzaSemana[l] || 0) >= meta;
       const enCurso = sumarDias(l, 6) >= limite;
-      if (!enCurso || hecho) semanasPasadas++;
-      if (hecho) semanasCumplidas++;
+      if (!enCurso || hecho) r.semanasPasadas++;
+      if (hecho) r.semanasCumplidas++;
     }
   }
-  return { diasEntreno, minutos, km, diasMetas, diasConDatos, semanasPasadas, semanasCumplidas, primerPeso, ultimoPeso };
+  return r;
 }
 
 function vistaAnio() {
   const hoy = hoyClave();
   const r = resumenAnio();
+  const o = datos.objetivos;
   let sobre;
   if (hoy < `${ANIO}-01-01`) {
     const faltan = diasEntre(hoy, `${ANIO}-01-01`);
@@ -950,37 +1121,38 @@ function vistaAnio() {
   } else if (hoy <= `${ANIO}-12-31`) sobre = `Día ${diaDelAnio(hoy)} de ${DIAS_ANIO}`;
   else sobre = 'Año terminado';
 
+  const pesos = pesosOrdenados().filter((p) => p.k <= `${ANIO}-12-31`);
   let pesoValor = 'Sin dato';
   let pesoSub = 'Cargá tu peso en Hoy';
-  if (r.ultimoPeso) {
-    const dif = r.ultimoPeso.peso - r.primerPeso.peso;
-    pesoValor = r.primerPeso.k === r.ultimoPeso.k ? `${nf1.format(r.ultimoPeso.peso)} kg` : `${dif > 0 ? '+' : dif < 0 ? '−' : ''}${nf1.format(Math.abs(dif))} kg`;
-    pesoSub = r.primerPeso.k === r.ultimoPeso.k ? 'Primer pesaje' : `${nf1.format(r.primerPeso.peso)} a ${nf1.format(r.ultimoPeso.peso)} kg`;
+  if (pesos.length) {
+    const primero = pesos[0];
+    const ultimo = pesos[pesos.length - 1];
+    pesoValor = primero.k === ultimo.k ? `${nf1.format(ultimo.valor)} kg` : `${conSigno(ultimo.valor - primero.valor)} kg`;
+    pesoSub = primero.k === ultimo.k ? `Medido el ${fechaCorta(primero.k)}` : `De ${nf1.format(primero.valor)} el ${fechaCorta(primero.k)} a ${nf1.format(ultimo.valor)}`;
   }
+  const pctPlan = r.comidas ? Math.round((r.comidasEnPlan / r.comidas) * 100) : null;
 
   const tiles = [
-    ['Días con entreno', nf0.format(r.diasEntreno), r.diasConDatos ? `De ${r.diasConDatos} días con datos` : 'Todavía sin datos'],
-    ['Horas de entreno', nf1.format(r.minutos / 60), r.diasEntreno ? `${nf0.format(r.minutos / r.diasEntreno)} min por sesión` : 'Todavía sin datos'],
-    ['Kilómetros', nf1.format(r.km), 'Correr, bici, caminar y nadar'],
-    ['Semanas en meta', `${r.semanasCumplidas}`, r.semanasPasadas ? `De ${r.semanasPasadas}, con ${datos.objetivos.diasEntreno} días por semana` : `Meta de ${datos.objetivos.diasEntreno} días por semana`],
-    ['Días con 4 metas', nf0.format(r.diasMetas), 'Calorías, proteína, agua y sueño'],
+    ['Comidas en plan', pctPlan == null ? 'Sin dato' : `${pctPlan} %`, r.comidas ? `${r.comidasEnPlan} de ${r.comidas} registradas` : 'Todavía sin registros'],
+    ['Días con 4 metas', nf0.format(r.diasMetas), 'Comidas, frutas, agua y pasos'],
+    ['Sesiones de fuerza', nf0.format(r.fuerza), o.fuerza ? `${r.semanasCumplidas} de ${r.semanasPasadas} ${r.semanasPasadas === 1 ? 'semana' : 'semanas'} con ${o.fuerza} o más` : 'Sin meta semanal'],
+    ['Días con entreno', nf0.format(r.diasEntreno), `${horas(r.minutos)} en total`],
+    ['Kilómetros', nf1.format(r.km), 'Correr, caminar, bici y nadar'],
     ['Peso', pesoValor, pesoSub],
   ];
-
-  const aviso = hoy < `${ANIO}-01-01` && h('p', { class: 'aviso-anio' }, `Lo que cargues antes del 1 de enero queda guardado y aparece en Progreso, pero no suma al ${ANIO}.`);
 
   return h('div', { class: 'pantalla anio' },
     h('header', { class: 'cabecera-anio' },
       h('p', { class: 'sobre' }, sobre),
       h('h1', { class: 'gigante' }, String(ANIO))),
-    aviso,
+    hoy < `${ANIO}-01-01` && h('p', { class: 'aviso-anio' }, `Lo que cargues antes del 1 de enero queda guardado y aparece en Progreso, pero no suma al ${ANIO}.`),
     h('div', { class: 'tiles' }, tiles.map(([etiqueta, valor, sub]) => h('div', { class: 'tile' },
       h('p', { class: 'etiqueta' }, etiqueta),
       h('p', { class: 'tile-valor' }, valor),
       h('p', { class: 'tile-sub' }, sub)))),
     h('section', { class: 'tarjeta', 'aria-label': 'Calendario del año' },
       h('div', { class: 'tarjeta-cab' }, h('h2', { class: 'tarjeta-titulo' }, 'Calendario')),
-      segmentado([['entreno', 'Entreno'], ['metas', 'Metas del día']], estado.modoAnio, (k) => { estado.modoAnio = k; estado.selAnio = null; render(); }, 'Qué mostrar'),
+      segmentado([['metas', 'Metas del día'], ['entreno', 'Entreno']], estado.modoAnio, (k) => { estado.modoAnio = k; estado.selAnio = null; render(); }, 'Qué mostrar'),
       calendarioAnio(),
       leyendaAnio(),
       lecturaAnio()),
@@ -990,7 +1162,7 @@ function vistaAnio() {
 function valorCelda(k) {
   const d = datos.dias[k];
   if (estado.modoAnio === 'entreno') {
-    const min = d ? totales(d).minutos : 0;
+    const min = d ? minutosDe(d) : 0;
     return { nivel: nivelEntreno(min), conDatos: min > 0, texto: min ? `${min} min de entreno` : 'Sin entreno' };
   }
   const m = metasDe(k);
@@ -1000,8 +1172,7 @@ function valorCelda(k) {
 function calendarioAnio() {
   const hoy = hoyClave();
   return h('div', { class: 'meses' }, MESES.map((nombre, mi) => {
-    const primero = new Date(ANIO, mi, 1, 12);
-    const desfase = (primero.getDay() + 6) % 7;
+    const desfase = (new Date(ANIO, mi, 1, 12).getDay() + 6) % 7;
     const dias = new Date(ANIO, mi + 1, 0).getDate();
     const celdas = [];
     for (let i = 0; i < desfase; i++) celdas.push(h('span', { class: 'celda hueco', 'aria-hidden': 'true' }));
@@ -1028,7 +1199,8 @@ function leyendaAnio() {
   const textos = estado.modoAnio === 'entreno'
     ? ['Nada', 'Menos de 30 min', '30 a 59', '60 a 89', '90 o más']
     : ['0 metas', '1', '2', '3', '4 metas'];
-  return h('div', { class: 'leyenda' }, textos.map((t, i) => h('span', { class: 'leyenda-item' }, h('span', { class: `muestra n${i}${i > 0 || estado.modoAnio === 'metas' ? ' con-datos' : ''}` }), t)));
+  return h('div', { class: 'leyenda' }, textos.map((t, i) => h('span', { class: 'leyenda-item' },
+    h('span', { class: `muestra n${i}${i > 0 || estado.modoAnio === 'metas' ? ' con-datos' : ''}` }), t)));
 }
 
 function lecturaAnio() {
@@ -1037,39 +1209,42 @@ function lecturaAnio() {
   const d = datos.dias[k];
   const partes = [];
   if (d) {
-    const t = totales(d);
-    if (d.entrenos.length) partes.push(d.entrenos.map((e) => `${DEPORTES[e.tipo].nombre} ${e.min} min`).join(', '));
-    if (t.kcal) partes.push(`${nf0.format(t.kcal)} kcal y ${t.prot} g de proteína`);
     const m = metasDe(k);
     partes.push(`${m.cuenta} de 4 metas`);
+    partes.push(`${comidasEnPlan(d)} de 4 comidas en plan`);
+    if (d.entrenos.length) partes.push(d.entrenos.map((e) => `${DEPORTES[e.tipo].nombre} ${e.min} min`).join(', '));
   } else partes.push('Sin datos');
   return h('div', { class: 'lectura', 'aria-live': 'polite' },
-    h('div', null, h('p', { class: 'fila-titulo' }, fechaLarga(k).replace(/^./, (c) => c.toUpperCase())), h('p', { class: 'fila-sub' }, partes.join('. '))),
+    h('div', null, h('p', { class: 'fila-titulo' }, mayuscula(fechaLarga(k))), h('p', { class: 'fila-sub' }, partes.join('. '))),
     h('button', { type: 'button', class: 'boton boton-chico', onclick: () => irA('hoy', k) }, 'Abrir'));
 }
 
 function tablaMeses() {
   const filas = MESES.map((nombre, mi) => {
-    let dias = 0;
-    let min = 0;
-    let km = 0;
-    let metas = 0;
+    const r = { dias: 0, min: 0, fuerza: 0, enPlan: 0, comidas: 0, metas: 0 };
     const prefijo = `${ANIO}-${pad(mi + 1)}-`;
     for (const k of fechasOrdenadas()) {
       if (!k.startsWith(prefijo)) continue;
       const d = datos.dias[k];
-      const t = totales(d);
-      if (d.entrenos.length) dias++;
-      min += t.minutos;
-      km += t.km;
-      if (metasDe(k).cuenta === 4) metas++;
+      if (d.entrenos.length) r.dias++;
+      r.min += minutosDe(d);
+      r.fuerza += d.entrenos.filter((e) => e.tipo === 'fuerza').length;
+      r.enPlan += comidasEnPlan(d);
+      r.comidas += comidasRegistradas(d);
+      if (metasDe(k).cuenta === 4) r.metas++;
     }
-    return h('tr', null, h('th', { scope: 'row' }, nombre.replace(/^./, (c) => c.toUpperCase())), h('td', null, dias), h('td', null, nf1.format(min / 60)), h('td', null, nf1.format(km)), h('td', null, metas));
+    return h('tr', null,
+      h('th', { scope: 'row' }, mayuscula(nombre)),
+      h('td', null, r.comidas ? `${Math.round((r.enPlan / r.comidas) * 100)} %` : 'Sin dato'),
+      h('td', null, r.metas),
+      h('td', null, r.dias),
+      h('td', null, r.fuerza),
+      h('td', null, nf1.format(r.min / 60)));
   });
   return h('details', { class: 'tabla-detalle tarjeta' },
     h('summary', null, 'Ver los números por mes'),
     h('div', { class: 'tabla-scroll' }, h('table', { class: 'tabla' },
-      h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Mes'), h('th', { scope: 'col' }, 'Días con entreno'), h('th', { scope: 'col' }, 'Horas'), h('th', { scope: 'col' }, 'Km'), h('th', { scope: 'col' }, 'Días con 4 metas'))),
+      h('thead', null, h('tr', null, ['Mes', 'Comidas en plan', 'Días con 4 metas', 'Días con entreno', 'Fuerza', 'Horas'].map((t) => h('th', { scope: 'col' }, t)))),
       h('tbody', null, filas))));
 }
 
@@ -1093,8 +1268,8 @@ function baldes(rango) {
   const lista = [];
   if (rango.porSemana) {
     for (let l = lunesDe(rango.desde); l <= rango.hasta; l = sumarDias(l, 7)) {
-      const fin = sumarDias(l, 6);
       const desde = l < rango.desde ? rango.desde : l;
+      const fin = sumarDias(l, 6);
       lista.push({ desde, hasta: fin > rango.hasta ? rango.hasta : fin, etiqueta: `Semana del ${fechaCorta(desde)}` });
     }
   } else {
@@ -1105,45 +1280,53 @@ function baldes(rango) {
 
 function diasDe(b) {
   const r = [];
-  for (let k = b.desde; k <= b.hasta; k = sumarDias(k, 1)) if (datos.dias[k]) r.push([k, datos.dias[k]]);
+  for (let k = b.desde; k <= b.hasta; k = sumarDias(k, 1)) if (datos.dias[k]) r.push(datos.dias[k]);
   return r;
 }
 
 function vistaProgreso() {
   const rango = rangoActual();
   const bs = baldes(rango);
-  // Ancho útil de una tarjeta: la vista menos su margen y el relleno de la tarjeta.
   const ancho = Math.max(240, Math.round(vista.clientWidth - 40 - 38));
   const o = datos.objetivos;
+  const unidad = rango.porSemana ? 'por semana' : 'por día';
 
-  const entreno = bs.map((b) => {
+  let comidasTot = 0;
+  let comidasEn = 0;
+  const entreno = [];
+  const plan = [];
+  const pasos = [];
+  for (const b of bs) {
     const ds = diasDe(b);
-    const min = ds.reduce((a, [, d]) => a + totales(d).minutos, 0);
-    const dias = ds.filter(([, d]) => d.entrenos.length).length;
-    return { etiqueta: b.etiqueta, valor: min, texto: `${nf0.format(min)} min`, extra: rango.porSemana ? `${dias} ${dias === 1 ? 'día' : 'días'}` : null };
-  });
-  const promedio = (campoTotal) => bs.map((b) => {
-    const ds = diasDe(b).map(([, d]) => totales(d)).filter((t) => t.kcal > 0);
-    const v = ds.length ? Math.round(ds.reduce((a, t) => a + t[campoTotal], 0) / ds.length) : null;
-    return { etiqueta: b.etiqueta, valor: v, texto: v == null ? 'Sin datos' : `${nf0.format(v)} ${campoTotal === 'kcal' ? 'kcal' : 'g'}`, extra: rango.porSemana && ds.length ? `Promedio de ${ds.length} ${ds.length === 1 ? 'día' : 'días'}` : null };
-  });
-  const kcal = promedio('kcal');
-  const prot = promedio('prot');
+    const min = ds.reduce((a, d) => a + minutosDe(d), 0);
+    const dias = ds.filter((d) => d.entrenos.length).length;
+    entreno.push({ etiqueta: b.etiqueta, valor: min, texto: `${nf0.format(min)} min`, extra: rango.porSemana ? `${dias} ${dias === 1 ? 'día' : 'días'}` : null });
 
-  const pesos = [];
-  for (let k = rango.desde; k <= rango.hasta; k = sumarDias(k, 1)) if (datos.dias[k] && datos.dias[k].peso != null) pesos.push({ k, valor: datos.dias[k].peso });
+    const total = ds.reduce((a, d) => a + comidasRegistradas(d), 0);
+    const en = ds.reduce((a, d) => a + comidasEnPlan(d), 0);
+    comidasTot += total;
+    comidasEn += en;
+    const pct = total ? Math.round((en / total) * 100) : null;
+    plan.push({ etiqueta: b.etiqueta, valor: pct, texto: pct == null ? 'Sin datos' : `${pct} %`, extra: total ? `${en} de ${total} comidas` : null });
 
-  const deportes = {};
-  for (let k = rango.desde; k <= rango.hasta; k = sumarDias(k, 1)) {
-    const d = datos.dias[k];
-    if (d) for (const e of d.entrenos) deportes[e.tipo] = (deportes[e.tipo] || 0) + e.min;
+    const conPasos = ds.filter((d) => d.pasos != null);
+    const prom = conPasos.length ? Math.round(conPasos.reduce((a, d) => a + d.pasos, 0) / conPasos.length) : null;
+    pasos.push({ etiqueta: b.etiqueta, valor: prom, texto: prom == null ? 'Sin datos' : `${nf0.format(prom)} pasos`, extra: rango.porSemana && conPasos.length ? `promedio de ${conPasos.length} ${conPasos.length === 1 ? 'día' : 'días'}` : null });
   }
 
+  const pesos = pesosOrdenados().filter((p) => p.k >= rango.desde && p.k <= rango.hasta);
+  const deportes = {};
+  let diasEntreno = 0;
+  for (let k = rango.desde; k <= rango.hasta; k = sumarDias(k, 1)) {
+    const d = datos.dias[k];
+    if (!d) continue;
+    if (d.entrenos.length) diasEntreno++;
+    for (const e of d.entrenos) deportes[e.tipo] = (deportes[e.tipo] || 0) + e.min;
+  }
   const totalMin = entreno.reduce((a, b) => a + b.valor, 0);
-  const diasEntreno = (() => { let n = 0; for (let k = rango.desde; k <= rango.hasta; k = sumarDias(k, 1)) if (datos.dias[k] && datos.dias[k].entrenos.length) n++; return n; })();
-  const kcalValidas = kcal.filter((x) => x.valor != null);
-  const protValidas = prot.filter((x) => x.valor != null);
-  const unidad = rango.porSemana ? 'por semana' : 'por día';
+  const pasosValidos = pasos.filter((x) => x.valor != null);
+  const nDeportes = Object.keys(deportes).length;
+  const conTexto = (x) => (x.extra ? `${x.texto}, ${x.extra}` : x.texto);
 
   return h('div', { class: 'pantalla progreso' },
     h('header', { class: 'cabecera' }, h('div', { class: 'cabecera-texto' }, h('p', { class: 'sobre' }, `${fechaCorta(rango.desde)} al ${fechaCorta(rango.hasta)}`), h('h1', { class: 'titulo' }, 'Progreso'))),
@@ -1151,18 +1334,19 @@ function vistaProgreso() {
     tarjetaGrafico('Peso', pesos.length ? `${nf1.format(pesos[pesos.length - 1].valor)} kg en el último pesaje` : null,
       pesos.length ? graficoLinea(pesos, rango, ancho, o.pesoMeta) : null,
       pesos.map((p) => [fechaConDia(p.k), `${nf1.format(p.valor)} kg`])),
-    tarjetaGrafico(`Minutos de entreno ${unidad}`, totalMin ? `${diasEntreno} ${diasEntreno === 1 ? 'día' : 'días'} y ${nf1.format(totalMin / 60)} h en total` : null,
+    tarjetaGrafico(`Comidas en plan ${unidad}`, comidasTot ? `${Math.round((comidasEn / comidasTot) * 100)} % de las ${comidasTot} comidas registradas` : null,
+      comidasTot ? graficoColumnas(plan, ancho, null, { tope: 100, sufijo: ' %' }) : null,
+      plan.filter((x) => x.valor != null).map((x) => [x.etiqueta, conTexto(x)])),
+    tarjetaGrafico(rango.porSemana ? 'Pasos, promedio diario por semana' : 'Pasos por día', pasosValidos.length ? `Meta de ${nf0.format(o.pasos)} por día` : null,
+      pasosValidos.length ? graficoColumnas(pasos, ancho, { valor: o.pasos, nombre: `Meta ${nf0.format(o.pasos)}` }) : null,
+      pasosValidos.map((x) => [x.etiqueta, conTexto(x)])),
+    tarjetaGrafico(`Minutos de entreno ${unidad}`, totalMin ? `${diasEntreno} ${diasEntreno === 1 ? 'día' : 'días'} y ${horas(totalMin)} en total` : null,
       totalMin ? graficoColumnas(entreno, ancho, null) : null,
-      entreno.filter((x) => x.valor).map((x) => [x.etiqueta, x.extra ? `${x.texto}, ${x.extra}` : x.texto])),
-    tarjetaGrafico(rango.porSemana ? 'Calorías, promedio diario por semana' : 'Calorías por día', kcalValidas.length ? `Meta de ${nf0.format(o.kcal)} kcal` : null,
-      kcalValidas.length ? graficoColumnas(kcal, ancho, { valor: o.kcal, nombre: `Meta ${nf0.format(o.kcal)}` }) : null,
-      kcalValidas.map((x) => [x.etiqueta, x.texto])),
-    tarjetaGrafico(rango.porSemana ? 'Proteína, promedio diario por semana' : 'Proteína por día', protValidas.length ? `Meta de ${o.prot} g` : null,
-      protValidas.length ? graficoColumnas(prot, ancho, { valor: o.prot, nombre: `Meta ${o.prot} g` }) : null,
-      protValidas.map((x) => [x.etiqueta, x.texto])),
-    tarjetaGrafico('Horas por deporte', Object.keys(deportes).length ? `${Object.keys(deportes).length} ${Object.keys(deportes).length === 1 ? 'deporte' : 'deportes'}` : null,
-      Object.keys(deportes).length ? graficoBarras(deportes) : null,
-      Object.entries(deportes).sort((a, b) => b[1] - a[1]).map(([k, m]) => [DEPORTES[k].nombre, `${nf1.format(m / 60)} h`])));
+      entreno.filter((x) => x.valor).map((x) => [x.etiqueta, conTexto(x)])),
+    tarjetaGrafico('Horas por deporte', nDeportes ? `${nDeportes} ${nDeportes === 1 ? 'deporte' : 'deportes'}` : null,
+      nDeportes ? graficoBarras(deportes) : null,
+      Object.entries(deportes).sort((a, b) => b[1] - a[1]).map(([k, m]) => [DEPORTES[k].nombre, `${nf1.format(m / 60)} h`])),
+    tarjetaMediciones());
 }
 
 function tarjetaGrafico(titulo, sub, grafico, filas) {
@@ -1179,10 +1363,10 @@ function marcas(max) {
   if (max <= 0) return [0, 1];
   const crudo = max / 3;
   const mag = 10 ** Math.floor(Math.log10(crudo));
-  const paso = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((p) => p >= crudo);
+  const pasoY = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((p) => p >= crudo);
   const r = [];
-  for (let v = 0; v <= max + paso * 0.001; v += paso) r.push(Math.round(v * 100) / 100);
-  if (r[r.length - 1] < max) r.push(Math.round((r[r.length - 1] + paso) * 100) / 100);
+  for (let v = 0; v <= max + pasoY * 0.001; v += pasoY) r.push(Math.round(v * 100) / 100);
+  if (r[r.length - 1] < max) r.push(Math.round((r[r.length - 1] + pasoY) * 100) / 100);
   return r;
 }
 
@@ -1191,7 +1375,7 @@ function burbuja(contenedor) {
   contenedor.append(el);
   return {
     mostrar(x, y, valor, etiqueta) {
-      el.replaceChildren(h('strong', null, valor), h('span', null, etiqueta));
+      reemplazar(el, h('strong', null, valor), h('span', null, etiqueta));
       el.classList.add('visible');
       const w = contenedor.clientWidth;
       const bw = el.offsetWidth;
@@ -1202,11 +1386,16 @@ function burbuja(contenedor) {
   };
 }
 
-function graficoColumnas(serie, ancho, referencia) {
+function etiquetaCorta(etiqueta) {
+  const m = etiqueta.match(/(\d+ \S+)$/);
+  return m ? m[1] : etiqueta;
+}
+
+function graficoColumnas(serie, ancho, referencia, opciones = {}) {
   const alto = 170;
-  const m = { arriba: 14, abajo: 26, izq: 40, der: 8 };
+  const m = { arriba: 14, abajo: 26, izq: 44, der: 8 };
   const maxDato = Math.max(...serie.map((x) => x.valor || 0), referencia ? referencia.valor : 0);
-  const ticks = marcas(maxDato);
+  const ticks = opciones.tope ? [0, opciones.tope / 2, opciones.tope] : marcas(maxDato);
   const tope = ticks[ticks.length - 1];
   const ph = alto - m.arriba - m.abajo;
   const pw = ancho - m.izq - m.der;
@@ -1219,7 +1408,7 @@ function graficoColumnas(serie, ancho, referencia) {
 
   for (const t of ticks) {
     g.append(s('line', { x1: m.izq, x2: ancho - m.der, y1: y(t), y2: y(t), class: t === 0 ? 'eje' : 'grilla' }));
-    g.append(s('text', { x: m.izq - 8, y: y(t) + 4, class: 'eje-texto', 'text-anchor': 'end' }, nf0.format(t)));
+    g.append(s('text', { x: m.izq - 8, y: y(t) + 4, class: 'eje-texto', 'text-anchor': 'end' }, `${nf0.format(t)}${opciones.sufijo || ''}`));
   }
   const cadaCuanto = Math.ceil(serie.length / 4);
   serie.forEach((p, i) => {
@@ -1246,22 +1435,21 @@ function graficoColumnas(serie, ancho, referencia) {
     g.append(golpe);
   });
   if (referencia) {
+    // El nombre va en la punta donde las columnas quedan más bajas, para no taparlas.
     const ry = y(referencia.valor);
+    const cuarto = Math.max(1, Math.ceil(serie.length / 4));
+    const pico = (lista) => Math.max(0, ...lista.map((x) => x.valor || 0));
+    const izquierda = pico(serie.slice(0, cuarto)) < pico(serie.slice(-cuarto));
     g.append(s('line', { x1: m.izq, x2: ancho - m.der, y1: ry, y2: ry, class: 'referencia' }));
-    g.append(s('text', { x: ancho - m.der, y: ry - 6, class: 'referencia-texto', 'text-anchor': 'end' }, referencia.nombre));
+    g.append(s('text', { x: izquierda ? m.izq + 4 : ancho - m.der, y: ry - 6, class: 'referencia-texto', 'text-anchor': izquierda ? 'start' : 'end' }, referencia.nombre));
   }
   cont.prepend(g);
   return cont;
 }
 
-function etiquetaCorta(etiqueta) {
-  const m = etiqueta.match(/(\d+ \w+)$/);
-  return m ? m[1] : etiqueta;
-}
-
 function graficoLinea(puntos, rango, ancho, meta) {
   const alto = 180;
-  const m = { arriba: 16, abajo: 26, izq: 40, der: 14 };
+  const m = { arriba: 16, abajo: 26, izq: 44, der: 14 };
   const valores = puntos.map((p) => p.valor).concat(meta ? [meta] : []);
   let min = Math.floor(Math.min(...valores) - 1);
   let max = Math.ceil(Math.max(...valores) + 1);
@@ -1287,8 +1475,8 @@ function graficoLinea(puntos, rango, ancho, meta) {
   if (meta) {
     const ym = y(meta);
     const izquierda = Math.abs(y(puntos[0].valor) - ym) > 22;
-    const cercano = izquierda ? y(puntos[0].valor) : y(puntos[puntos.length - 1].valor);
-    const arriba = cercano > ym;
+    const cerca = izquierda ? y(puntos[0].valor) : y(puntos[puntos.length - 1].valor);
+    const arriba = cerca > ym;
     g.append(s('line', { x1: m.izq, x2: ancho - m.der, y1: ym, y2: ym, class: 'referencia' }));
     g.append(s('text', { x: izquierda ? m.izq + 6 : ancho - m.der, y: arriba ? ym - 7 : ym + 16, class: 'referencia-texto', 'text-anchor': izquierda ? 'start' : 'end' }, `Meta ${nf1.format(meta)} kg`));
   }
@@ -1345,6 +1533,79 @@ function graficoBarras(deportes) {
     h('span', { class: 'barra-valor' }, `${nf1.format(min / 60)} h`))));
 }
 
+function valorMedicion(m, k) {
+  const c = CAMPOS_MEDICION[k];
+  if (m[k] == null) return null;
+  const valor = `${(c.dec ? nf1 : nf0).format(m[k])}${c.unidad ? ` ${c.unidad}` : ''}`;
+  if ((k === 'muscular' || k === 'adiposa') && m.peso) return `${valor}, ${nf1.format((m[k] / m.peso) * 100)} %`;
+  return valor;
+}
+
+function tarjetaMediciones() {
+  const lista = datos.mediciones;
+  const ultima = lista[lista.length - 1];
+  const anterior = lista[lista.length - 2];
+  const principales = ['peso', 'cintura', 'cadera', 'pliegues', 'muscular', 'adiposa'];
+  return h('section', { class: 'tarjeta', 'aria-label': 'Mediciones' },
+    h('div', { class: 'tarjeta-cab' },
+      h('h2', { class: 'tarjeta-titulo' }, 'Mediciones'),
+      ultima && h('span', { class: 'tarjeta-sub' }, `${lista.length} ${lista.length === 1 ? 'medición' : 'mediciones'}`)),
+    ultima
+      ? [
+        h('p', { class: 'fila-sub' }, [`Última, el ${fechaConAnio(ultima.fecha)}`, ultima.nota].filter(Boolean).join('. ')),
+        h('div', { class: 'medidas' }, principales.filter((k) => ultima[k] != null).map((k) => {
+          const dif = anterior && anterior[k] != null ? ultima[k] - anterior[k] : null;
+          return h('div', { class: 'medida' },
+            h('p', { class: 'etiqueta' }, CAMPOS_MEDICION[k].nombre),
+            h('p', { class: 'medida-valor' }, valorMedicion(ultima, k)),
+            dif != null && h('p', { class: 'medida-dif' }, `${conSigno(dif)} ${CAMPOS_MEDICION[k].unidad} desde la anterior`));
+        })),
+        (ultima.imc != null || ultima.basal != null || ultima.pesoIdeal != null) && h('p', { class: 'nota-plan' }, [
+          ultima.imc != null && `IMC de ${nf1.format(ultima.imc)}.`,
+          ultima.basal != null && `Metabolismo basal de ${nf0.format(ultima.basal)} kcal.`,
+          ultima.pesoIdeal != null && `Peso ideal según la OMS: ${nf1.format(ultima.pesoIdeal)} kg${ultima.pesoIdealMin != null && ultima.pesoIdealMax != null ? `, con un rango de ${nf1.format(ultima.pesoIdealMin)} a ${nf1.format(ultima.pesoIdealMax)}` : ''}.`,
+        ].filter(Boolean).join(' ')),
+        lista.length > 1 && tablaMediciones(lista, principales),
+      ]
+      : h('p', { class: 'vacio' }, 'Cuando te midan, cargá los números acá para ver cómo cambian.'),
+    h('button', { type: 'button', class: 'boton', onclick: hojaMedicion }, icono('mas'), 'Agregar una medición'));
+}
+
+function tablaMediciones(lista, campos) {
+  const cabecera = h('tr', null, h('th', { scope: 'col' }, 'Fecha'), campos.map((k) => h('th', { scope: 'col' }, CAMPOS_MEDICION[k].nombre)));
+  const filas = [...lista].reverse().map((m) => h('tr', null,
+    h('th', { scope: 'row' }, fechaCorta(m.fecha)),
+    campos.map((k) => h('td', null, m[k] == null ? '' : (CAMPOS_MEDICION[k].dec ? nf1 : nf0).format(m[k])))));
+  return h('details', { class: 'tabla-detalle' },
+    h('summary', null, 'Ver todas'),
+    h('div', { class: 'tabla-scroll' }, h('table', { class: 'tabla' }, h('thead', null, cabecera), h('tbody', null, filas))));
+}
+
+function hojaMedicion() {
+  const v = { fecha: hoyClave(), nota: '' };
+  const error = h('p', { class: 'error', role: 'alert' });
+  const campos = Object.entries(CAMPOS_MEDICION).filter(([, c]) => c.formulario).map(([k, c]) => campo(c.nombre, h('input', {
+    type: 'text', inputmode: 'decimal', class: 'campo-input', autocomplete: 'off', oninput: (e) => { v[k] = leerDecimal(e.target.value); },
+  }), c.unidad));
+  const guardarMedicion = () => {
+    const m = saneaMedicion(v);
+    if (!m) { error.textContent = 'Cargá la fecha y al menos un número.'; return; }
+    datos.mediciones = datos.mediciones.filter((x) => x.fecha !== m.fecha);
+    datos.mediciones.push(m);
+    datos.mediciones.sort((a, b) => a.fecha.localeCompare(b.fecha));
+    guardar();
+    cerrarHoja();
+    render();
+    avisar('Medición guardada');
+  };
+  abrirHoja('Nueva medición', h('div', { class: 'hoja-contenido formulario' },
+    campo('Fecha', h('input', { type: 'date', class: 'campo-input', value: v.fecha, onchange: (e) => { v.fecha = e.target.value; } })),
+    h('div', { class: 'dos-columnas' }, campos),
+    campo('Nota', h('input', { type: 'text', class: 'campo-input', maxlength: 80, autocomplete: 'off', placeholder: 'Medición 2', oninput: (e) => { v.nota = e.target.value; } })),
+    error,
+    h('button', { type: 'button', class: 'boton boton-principal', onclick: guardarMedicion }, 'Guardar medición')), 'Antropometría');
+}
+
 // ---------------------------------------------------------------------------
 // Vista Ajustes
 // ---------------------------------------------------------------------------
@@ -1353,6 +1614,7 @@ function vistaAjustes() {
   const o = datos.objetivos;
   const cambiarObjetivo = (clave, valor) => {
     datos.objetivos[clave] = valor;
+    datos.objetivos = saneaObjetivos(datos.objetivos);
     guardar();
     render();
     avisar('Guardado');
@@ -1375,33 +1637,48 @@ function vistaAjustes() {
     },
     onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); },
   }), sufijo);
+  const pasoObjetivo = (clave, etiqueta, min, max) => h('div', { class: 'fila-cuerpo' },
+    h('div', null, h('p', { class: 'fila-titulo' }, etiqueta)),
+    paso(o[clave], String(o[clave]), {
+      etiqueta: etiqueta.toLowerCase(),
+      menos: () => cambiarObjetivo(clave, Math.max(min, o[clave] - 1)),
+      mas: () => cambiarObjetivo(clave, Math.min(max, o[clave] + 1)),
+    }));
 
   const instalada = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const archivo = h('input', { type: 'file', accept: '.json,application/json', class: 'oculto', onchange: importar });
+  const menuHoy = menuDe(hoyClave());
 
   return h('div', { class: 'pantalla ajustes' },
     h('header', { class: 'cabecera' }, h('div', { class: 'cabecera-texto' }, h('p', { class: 'sobre' }, 'Tus metas'), h('h1', { class: 'titulo' }, 'Ajustes'))),
-    h('section', { class: 'tarjeta formulario', 'aria-label': 'Nutrición' },
-      h('h2', { class: 'tarjeta-titulo' }, 'Nutrición'),
-      h('p', { class: 'etiqueta' }, 'Con tu peso querés'),
-      segmentado([['bajar', 'Bajar'], ['mantener', 'Mantener'], ['subir', 'Subir']], o.modo, (k) => cambiarObjetivo('modo', k), 'Objetivo de calorías'),
-      h('p', { class: 'fila-sub' }, o.modo === 'bajar' ? 'El día cuenta si comés la meta o menos.' : o.modo === 'subir' ? 'El día cuenta si llegás a la meta o la pasás.' : 'El día cuenta si quedás a menos de un 10 % de la meta.'),
+    h('section', { class: 'tarjeta formulario', 'aria-label': 'Metas del día' },
+      h('h2', { class: 'tarjeta-titulo' }, 'Metas del día'),
       h('div', { class: 'dos-columnas' },
-        numerico('kcal', 'Calorías por día', 'kcal', 800, 6000, 0),
-        numerico('prot', 'Proteína por día', 'g', 20, 400, 0)),
+        numerico('agua', 'Agua', 'vasos', 1, 20, 0),
+        numerico('pasos', 'Pasos', '', 1000, 40000, 0)),
       h('div', { class: 'dos-columnas' },
-        numerico('agua', 'Agua por día', 'vasos', 1, 20, 0),
-        numerico('sueno', 'Sueño por noche', 'h', 4, 12, 1, 'decimal'))),
-    h('section', { class: 'tarjeta formulario', 'aria-label': 'Entreno y peso' },
-      h('h2', { class: 'tarjeta-titulo' }, 'Entreno y peso'),
-      h('div', { class: 'fila-cuerpo' },
-        h('div', null, h('p', { class: 'fila-titulo' }, 'Días de entreno por semana')),
-        paso(o.diasEntreno, `${o.diasEntreno}`, {
-          etiqueta: 'un día de entreno',
-          menos: () => cambiarObjetivo('diasEntreno', Math.max(1, o.diasEntreno - 1)),
-          mas: () => cambiarObjetivo('diasEntreno', Math.min(7, o.diasEntreno + 1)),
-        })),
-      numerico('pesoMeta', 'Peso objetivo', 'kg', 30, 250, 1, 'decimal')),
+        numerico('frutasMin', 'Frutas, mínimo', '', 0, 10, 0),
+        numerico('frutasMax', 'Frutas, máximo', '', 1, 12, 0)),
+      h('p', { class: 'fila-sub' }, 'Un vaso son 250 ml. Las cuatro metas del día son las cuatro comidas dentro del plan, las frutas, el agua y los pasos.')),
+    h('section', { class: 'tarjeta formulario', 'aria-label': 'Metas de la semana' },
+      h('h2', { class: 'tarjeta-titulo' }, 'Metas de la semana'),
+      pasoObjetivo('fuerza', 'Sesiones de fuerza', 0, 7),
+      pasoObjetivo('diasEntreno', 'Días con entreno', 1, 7),
+      pasoObjetivo('palta', 'Palta, como máximo', 0, 7)),
+    h('section', { class: 'tarjeta formulario', 'aria-label': 'Cuerpo' },
+      h('h2', { class: 'tarjeta-titulo' }, 'Cuerpo'),
+      h('div', { class: 'dos-columnas' },
+        numerico('sueno', 'Sueño por noche', 'h', 4, 12, 1, 'decimal'),
+        numerico('pesoMeta', 'Peso objetivo', 'kg', 30, 250, 1, 'decimal'))),
+    datos.plan && h('section', { class: 'tarjeta formulario', 'aria-label': 'Plan' },
+      h('h2', { class: 'tarjeta-titulo' }, 'Plan'),
+      h('p', { class: 'texto' }, [datos.plan.profesional, datos.plan.desde && `Plan del ${fechaConAnio(datos.plan.desde)}`].filter(Boolean).join('. ')),
+      menuHoy && datos.plan.menu.length > 1 && [
+        h('p', { class: 'etiqueta' }, 'Esta semana del menú toca'),
+        segmentado(datos.plan.menu.map((_, i) => [i + 1, `Semana ${i + 1}`]), menuHoy.semana, (k) => {
+          if (k !== menuHoy.semana) cambiarObjetivo('inicioMenu', sumarDias(lunesDe(datos.objetivos.inicioMenu), 7 * (menuHoy.semana - k)));
+        }, 'Semana del menú'),
+      ]),
     !instalada && h('section', { class: 'tarjeta', 'aria-label': 'Instalar' },
       h('h2', { class: 'tarjeta-titulo' }, 'Usala como app'),
       h('p', { class: 'texto' }, 'En el iPhone, abrila en Safari, tocá Compartir y después Agregar a inicio. En Android, Chrome la ofrece en su menú como Instalar app.'),
@@ -1409,12 +1686,12 @@ function vistaAjustes() {
     h('section', { class: 'tarjeta formulario', 'aria-label': 'Tus datos' },
       h('h2', { class: 'tarjeta-titulo' }, 'Tus datos'),
       h('p', { class: 'texto' }, 'Todo queda guardado solo en este teléfono. Nada viaja a un servidor. Bajate una copia de vez en cuando por si cambiás o perdés el teléfono.'),
-      h('p', { class: 'fila-sub' }, `${Object.keys(datos.dias).length} días con datos y ${datos.comidas.length} comidas guardadas.`),
+      h('p', { class: 'fila-sub' }, `${Object.keys(datos.dias).length} días con datos y ${datos.mediciones.length} ${datos.mediciones.length === 1 ? 'medición' : 'mediciones'}.`),
       h('button', { type: 'button', class: 'boton boton-principal', onclick: exportar }, 'Bajar una copia'),
       h('button', { type: 'button', class: 'boton', onclick: () => archivo.click() }, 'Cargar una copia'),
       archivo,
       h('button', { type: 'button', class: 'boton boton-peligro', onclick: borrarTodo }, 'Borrar todo')),
-    h('p', { class: 'pie' }, `Versión ${VERSION}. Valores de comidas y calorías quemadas aproximados.`));
+    h('p', { class: 'pie' }, `Versión ${VERSION}. Las calorías de cada entreno son aproximadas.`));
 }
 
 async function exportar() {
@@ -1456,8 +1733,8 @@ async function importar(e) {
 }
 
 function borrarTodo() {
-  if (!window.confirm('Se borran todos los días, comidas y metas de este teléfono. No se puede deshacer. ¿Seguir?')) return;
-  datos = { version: VERSION, objetivos: { ...OBJETIVOS_BASE }, dias: {}, comidas: [] };
+  if (!window.confirm('Se borran todos los días, las mediciones, las metas y el plan de este teléfono. No se puede deshacer. ¿Seguir?')) return;
+  datos = datosVacios();
   guardar();
   render();
   avisar('Borraste todo');
@@ -1500,8 +1777,10 @@ window.addEventListener('storage', (e) => {
     render();
   }
 });
+window.addEventListener('hashchange', revisarLinkDelPlan);
 
 render();
+revisarLinkDelPlan();
 
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

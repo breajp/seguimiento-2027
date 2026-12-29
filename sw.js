@@ -1,12 +1,11 @@
 // Guarda la app para que abra sin conexión. Siempre intenta la red primero,
 // así cada versión nueva llega sola.
-const CACHE = 'seguimiento-2027-v1';
+const CACHE = 'seguimiento-2027-v2';
 const ARCHIVOS = [
   './',
   './index.html',
   './styles.css',
   './app.js',
-  './comidas.js',
   './manifest.webmanifest',
   './icons/icon.svg',
   './icons/icon-192.png',

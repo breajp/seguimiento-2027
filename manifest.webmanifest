@@ -1,7 +1,7 @@
 {
-  "name": "2027, comidas y entrenos",
+  "name": "2027, metas del cuerpo",
   "short_name": "2027",
-  "description": "Seguimiento de comidas y entrenos del 2027.",
+  "description": "Metas y evolución del cuerpo mes a mes en 2027.",
   "lang": "es-AR",
   "start_url": "./",
   "scope": "./",

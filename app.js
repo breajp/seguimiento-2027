@@ -10,18 +10,6 @@ const VERSION = 2;
 const ESQUEMA_PLAN = 3;
 const versionDelPlan = (iv) => `${iv}-e${ESQUEMA_PLAN}`;
 
-const OBJETIVOS_BASE = {
-  agua: 8,
-  pasos: 8000,
-  frutasMin: 2,
-  frutasMax: 4,
-  fuerza: 3,
-  diasEntreno: 4,
-  palta: 2,
-  sueno: 7,
-  inicioMenu: '2026-12-14',
-};
-
 const MOMENTOS = [
   ['desayuno', 'Desayuno'],
   ['almuerzo', 'Almuerzo'],
@@ -193,17 +181,7 @@ const deClave = (k) => {
   const [y, m, d] = k.split('-').map(Number);
   return new Date(y, m - 1, d, 12);
 };
-const sumarDias = (k, n) => {
-  const d = deClave(k);
-  d.setDate(d.getDate() + n);
-  return aClave(d);
-};
 const hoyClave = () => aClave(new Date());
-const lunesDe = (k) => {
-  const d = deClave(k);
-  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-  return aClave(d);
-};
 const diasEntre = (a, b) => Math.round((deClave(b) - deClave(a)) / 864e5);
 const esFecha = (k) => typeof k === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(k) && aClave(deClave(k)) === k;
 const mayuscula = (t) => t.replace(/^./, (c) => c.toUpperCase());
@@ -236,10 +214,6 @@ function leerDecimal(texto) {
   if (limpio === '' || !/^\d*\.?\d*$/.test(limpio)) return null;
   const n = Number(limpio);
   return Number.isFinite(n) ? n : null;
-}
-function horas(min) {
-  const cant = Math.round((min / 60) * 10) / 10;
-  return `${nf1.format(cant)} ${cant === 1 ? 'hora' : 'horas'}`;
 }
 
 function conSigno(n, dec = 1) {
@@ -335,15 +309,6 @@ function saneaPlan(p) {
     const dias = lista(semana, 7).map((d) => Object.fromEntries(MOMENTOS.map(([m]) => [m, txt(d && d[m], 200)])));
     if (dias.length === 7) plan.menu.push(dias);
   }
-  const ob = p.objetivos && typeof p.objetivos === 'object' ? p.objetivos : {};
-  plan.objetivos = {
-    agua: num(ob.agua, 1, 20, 0),
-    pasos: num(ob.pasos, 1000, 40000, 0),
-    frutasMin: num(ob.frutasMin, 0, 10, 0),
-    frutasMax: num(ob.frutasMax, 1, 12, 0),
-    fuerza: num(ob.fuerza, 0, 7, 0),
-    palta: num(ob.palta, 0, 7, 0),
-  };
   plan.mediciones = lista(p.mediciones, 50).map(saneaMedicion).filter(Boolean);
   plan.metas = saneaMetas(p.metas);
   plan.quitarMetas = p.metas && typeof p.metas === 'object' ? Object.keys(METRICAS).filter((k) => p.metas[k] === null) : [];
@@ -354,19 +319,9 @@ function saneaPlan(p) {
 function saneaObjetivos(ob) {
   const o = ob && typeof ob === 'object' ? ob : {};
   const r = {
-    agua: num(o.agua, 1, 20, 0) ?? OBJETIVOS_BASE.agua,
-    pasos: num(o.pasos, 1000, 40000, 0) ?? OBJETIVOS_BASE.pasos,
-    frutasMin: num(o.frutasMin, 0, 10, 0) ?? OBJETIVOS_BASE.frutasMin,
-    frutasMax: num(o.frutasMax, 1, 12, 0) ?? OBJETIVOS_BASE.frutasMax,
-    fuerza: num(o.fuerza, 0, 7, 0) ?? OBJETIVOS_BASE.fuerza,
-    diasEntreno: num(o.diasEntreno, 1, 7, 0) ?? OBJETIVOS_BASE.diasEntreno,
-    palta: num(o.palta, 0, 7, 0) ?? OBJETIVOS_BASE.palta,
-    sueno: num(o.sueno, 4, 12, 1) ?? OBJETIVOS_BASE.sueno,
-    inicioMenu: esFecha(o.inicioMenu) ? o.inicioMenu : OBJETIVOS_BASE.inicioMenu,
     metas: saneaMetas(o.metas),
     principal: METRICAS[o.principal] && !METRICAS[o.principal].fija ? o.principal : 'imc',
   };
-  if (r.frutasMax < r.frutasMin) r.frutasMax = r.frutasMin;
   // La versión 2 guardaba la meta de peso aparte.
   if (r.metas.peso == null && o.pesoMeta != null) {
     const pm = num(o.pesoMeta, METRICAS.peso.min, METRICAS.peso.max, 1);
@@ -445,9 +400,9 @@ function guardar() {
 // Pesos del día y de las mediciones, uno por fecha.
 function pesosOrdenados() {
   const porFecha = new Map();
-  // Si el mismo día hay pesaje y medición, vale la balanza de la medición.
-  for (const [k, d] of Object.entries(datos.dias)) if (d.peso != null) porFecha.set(k, d.peso);
+  // Si el mismo día hay pesaje y medición, vale el pesaje: es lo último que anotaste a mano.
   for (const m of datos.mediciones) if (m.peso != null) porFecha.set(m.fecha, m.peso);
+  for (const [k, d] of Object.entries(datos.dias)) if (d.peso != null) porFecha.set(k, d.peso);
   return [...porFecha.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([k, valor]) => ({ k, valor }));
 }
 
@@ -518,27 +473,15 @@ function metaDe(k) {
   return null;
 }
 
+// El arranque es como estabas al empezar el año: el último dato de antes de enero, o el primero del año si no hay.
 function estadoMetrica(k) {
   const serie = serieMetrica(k);
   if (!serie.length) return null;
-  const inicio = serie[0];
+  const antes = serie.filter((p) => p.k < `${ANIO}-01-01`);
+  const inicio = antes.length ? antes[antes.length - 1] : serie[0];
   const actual = serie[serie.length - 1];
   const md = metaDe(k);
-  const meta = md ? md.valor : null;
-  const r = { k, inicio, actual, meta, derivada: md ? md.derivada : false, origen: md ? md.origen : null, avance: null, falta: null, cumplida: false, enContra: false };
-  if (meta == null) return r;
-  const total = meta - inicio.valor;
-  r.falta = meta - actual.valor;
-  const escala = 10 ** METRICAS[k].dec;
-  if (Math.round(Math.abs(r.falta) * escala) === 0 || (total !== 0 && Math.sign(r.falta) !== Math.sign(total))) r.cumplida = true;
-  if (r.cumplida) r.avance = 1;
-  else if (total === 0) r.avance = 0;
-  else {
-    const crudo = (actual.valor - inicio.valor) / total;
-    r.enContra = crudo < 0;
-    r.avance = Math.max(0, Math.min(1, crudo));
-  }
-  return r;
+  return { k, inicio, actual, meta: md ? md.valor : null, derivada: md ? md.derivada : false, origen: md ? md.origen : null };
 }
 
 // El camino a la meta se parte en doce escalones iguales, uno por cada mes del año.
@@ -551,46 +494,59 @@ const TEXTO_CURVA = 'Enero arranca un poco peor, de febrero a octubre mejora has
 function escalones(e) {
   if (!e || e.meta == null) return null;
   const hoy = hoyClave();
-  const mes = hoy < `${ANIO}-01-01` ? 0 : hoy >= `${ANIO + 1}-01-01` ? 11 : deClave(hoy).getMonth();
+  const previo = hoy < `${ANIO}-01-01`;
+  const mes = previo ? 0 : hoy >= `${ANIO + 1}-01-01` ? 11 : deClave(hoy).getMonth();
   const escala = 10 ** METRICAS[e.k].dec;
   const redondo = (v) => Math.round(v * escala) / escala;
   const total = e.meta - e.inicio.valor;
-  const sentido = Math.sign(total) || 1;
+  const sentido = Math.sign(total);
   const metas = CURVA.map((f) => redondo(e.inicio.valor + total * f));
   const actual = redondo(e.actual.valor);
-  const llego = (v) => sentido * (actual - v) >= -1e-9;
+  // Con la meta igual al arranque, la meta es mantenerse: vale quedar a menos del 1 % de ese valor.
+  const banda = Math.max(1 / escala, Math.abs(e.meta) * 0.01);
+  const alcanza = (v, objetivo) => (sentido === 0 ? Math.abs(v - objetivo) <= banda + 1e-9 : sentido * (v - objetivo) >= -1e-9);
+  const llego = (v) => alcanza(actual, v);
   const metaMes = metas[mes];
   const cumplioMes = llego(metaMes);
-  // Los meses de atraso cuentan hasta el último mes cuya meta ya alcanzás.
+  // Los meses de atraso cuentan hasta el último mes cuya meta ya alcanzás. En noviembre y diciembre la meta
+  // baja, así que se comparan con el mes de la subida que pedía lo mismo.
+  const equivalente = mes > MES_PICO && sentido !== 0 ? metas.findIndex((v, i) => i <= MES_PICO && sentido * (v - metaMes) >= -1e-9) : mes;
   let ultimo = -1;
-  for (let i = 0; i <= mes; i++) if (llego(metas[i])) ultimo = i;
-  const atraso = cumplioMes ? 0 : mes - ultimo;
-  const adelantado = cumplioMes && (mes < MES_PICO ? llego(metas[mes + 1]) : mes > MES_PICO && llego(metas[MES_PICO]));
+  for (let i = 0; i <= equivalente; i++) if (llego(metas[i])) ultimo = i;
+  const atraso = cumplioMes ? 0 : Math.max(1, equivalente - ultimo);
+  const adelantado = sentido !== 0 && cumplioMes && (mes < MES_PICO ? llego(metas[mes + 1]) : mes > MES_PICO && llego(metas[MES_PICO]));
   const faltaMes = Math.abs(metaMes - actual);
   // Un mes cuenta recién cuando cierra, con el último valor que había ese día.
   const cerrados = hoy < `${ANIO}-01-01` ? 0 : hoy >= `${ANIO + 1}-01-01` ? 12 : mes;
   const serie = serieMetrica(e.k);
-  const alCierre = (i) => {
-    const fin = i === 11 ? `${ANIO + 1}-01-01` : `${ANIO}-${pad(i + 2)}-01`;
+  // El valor del mes es el último que se midió dentro de ese mes. Sin medición no se cuenta como fallado.
+  const delMes = (i) => {
+    const prefijo = `${ANIO}-${pad(i + 1)}`;
     let v = null;
-    for (const p of serie) if (p.k < fin) v = p.valor;
+    for (const p of serie) if (p.k.startsWith(prefijo)) v = p.valor;
     return v;
   };
   const cierres = metas.map((m, i) => {
     if (i >= cerrados) return i === mes && cerrados < 12 ? 'actual' : 'futuro';
-    const v = alCierre(i);
-    return v != null && sentido * (redondo(v) - m) >= -1e-9 ? 'cumplido' : 'no';
+    const v = delMes(i);
+    if (v == null) return 'sin';
+    return alcanza(redondo(v), m) ? 'cumplido' : 'no';
   });
   const cumplidos = cierres.filter((c) => c === 'cumplido').length;
-  return { mes, metas, metaMes, faltaMes, cumplioMes, atraso, adelantado, cerrados, cierres, cumplidos };
+  const sinMedir = cierres.filter((c) => c === 'sin').length;
+  return { previo, mantener: sentido === 0, mes, metas, metaMes, faltaMes, cumplioMes, atraso, adelantado, cerrados, cierres, cumplidos, sinMedir };
 }
 
 function textoCierres(esc) {
   if (!esc.cerrados) return 'Todavía no cerró ningún mes';
-  return `Cumpliste ${esc.cumplidos} de ${esc.cerrados} ${esc.cerrados === 1 ? 'mes cerrado' : 'meses cerrados'}`;
+  const base = `Cumpliste ${esc.cumplidos} de ${esc.cerrados} ${esc.cerrados === 1 ? 'mes cerrado' : 'meses cerrados'}`;
+  if (!esc.sinMedir) return base;
+  return `${base}. ${esc.sinMedir === 1 ? 'Uno quedó' : `${esc.sinMedir} quedaron`} sin medición`;
 }
 
 function ritmo(esc) {
+  if (esc.previo) return 'Empieza el 1 de enero';
+  if (esc.mantener) return esc.cumplioMes ? 'En la meta' : 'Fuera de la meta';
   if (esc.atraso > 0) return `Atrasado ${esc.atraso} ${esc.atraso === 1 ? 'mes' : 'meses'}`;
   if (esc.adelantado) return 'Adelantado';
   return 'Al día';
@@ -627,9 +583,6 @@ function aplicarPlan(plan, version) {
   datos.plan = plan;
   datos.planVersion = version || null;
   const o = datos.objetivos;
-  for (const [k, v] of Object.entries(plan.objetivos)) if (v != null) o[k] = v;
-  if (o.frutasMax < o.frutasMin) o.frutasMax = o.frutasMin;
-  if (plan.desde) o.inicioMenu = lunesDe(plan.desde);
   // Las mediciones de la nutricionista completan las que ya estaban con la misma fecha.
   for (const m of plan.mediciones) {
     const previa = datos.mediciones.find((x) => x.fecha === m.fecha);
@@ -677,12 +630,12 @@ function extraerClave(texto) {
   return m ? m[1] : null;
 }
 
-async function cargarPlanConClave(clave) {
+async function cargarPlanConClave(clave, irAInicio = false) {
   const sobre = await bajarPlanCifrado();
   aplicarPlan(await descifrarPlan(sobre, clave), versionDelPlan(sobre.iv));
   recordarClave(clave);
-  estado.tab = 'inicio';
-  render({ arriba: true });
+  if (irAInicio) estado.tab = 'inicio';
+  render({ arriba: irAInicio });
   avisar('Tu plan quedó guardado en este teléfono');
 }
 
@@ -692,7 +645,7 @@ async function revisarLinkDelPlan() {
   history.replaceState(null, '', location.pathname + location.search);
   if (!clave) { avisar('No se pudo abrir el plan con ese link.'); return; }
   try {
-    await cargarPlanConClave(clave);
+    await cargarPlanConClave(clave, true);
   } catch (e) {
     console.warn(e);
     avisar('No se pudo abrir el plan con ese link.');
@@ -855,37 +808,61 @@ function hojaPeso() {
   const v = { fecha: hoyClave(), texto: '' };
   const pesos = pesosOrdenados();
   const ultimo = pesos[pesos.length - 1];
+  const c = CAMPOS_MEDICION.peso;
   const error = h('p', { class: 'error', role: 'alert' });
   const guardarPeso = () => {
-    const peso = num(leerDecimal(v.texto), 30, 250, 1);
-    if (!esFecha(v.fecha) || peso == null) { error.textContent = 'Escribí el peso en kilos, por ejemplo 78,4.'; return; }
+    const n = leerDecimal(v.texto);
+    if (!esFecha(v.fecha)) { error.textContent = 'Elegí la fecha del pesaje.'; return; }
+    if (v.fecha > hoyClave()) { error.textContent = 'La fecha no puede ser después de hoy.'; return; }
+    if (n == null) { error.textContent = 'Escribí el peso en kilos, por ejemplo 78,4.'; return; }
+    if (n < c.min || n > c.max) { error.textContent = `El peso tiene que estar entre ${c.min} y ${c.max} kg.`; return; }
+    const peso = num(n, c.min, c.max, c.dec);
     const previo = datos.dias[v.fecha] ? datos.dias[v.fecha].peso : null;
     if (!datos.dias[v.fecha]) datos.dias[v.fecha] = nuevoDia();
     datos.dias[v.fecha].peso = peso;
     guardar();
     cerrarHoja();
     render();
-    avisar(`Anotaste ${nf1.format(peso)} kg`, () => {
-      const d = datos.dias[v.fecha];
-      if (!d) return;
-      d.peso = previo;
-      if (diaVacio(d)) delete datos.dias[v.fecha];
-      guardar();
-      render();
-    });
+    avisar(`Anotaste ${nf1.format(peso)} kg`, () => ponerPesaje(v.fecha, previo));
   };
   const input = h('input', {
     type: 'text', inputmode: 'decimal', class: 'campo-input', autocomplete: 'off', placeholder: ultimo ? nf1.format(ultimo.valor) : '',
     oninput: (e) => { v.texto = e.target.value; error.textContent = ''; },
     onkeydown: (e) => { if (e.key === 'Enter') guardarPeso(); },
   });
+  const anotados = Object.entries(datos.dias).filter(([, d]) => d.peso != null).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 5);
+  const borrarPesaje = (k) => {
+    const previo = datos.dias[k].peso;
+    ponerPesaje(k, null);
+    cerrarHoja();
+    avisar(`Borraste el pesaje del ${fechaCorta(k)}`, () => ponerPesaje(k, previo));
+  };
   abrirHoja('Anotar peso', h('div', { class: 'hoja-contenido formulario' },
     ultimo && h('p', { class: 'texto' }, `El último fue ${nf1.format(ultimo.valor)} kg, el ${fechaCorta(ultimo.k)}.`),
     campo('Peso', input, 'kg'),
-    campo('Fecha', h('input', { type: 'date', class: 'campo-input', value: v.fecha, max: hoyClave(), onchange: (e) => { v.fecha = e.target.value; } })),
+    campo('Fecha', h('input', { type: 'date', class: 'campo-input', value: v.fecha, max: hoyClave(), onchange: (e) => { v.fecha = e.target.value; error.textContent = ''; } })),
     error,
-    h('button', { type: 'button', class: 'boton boton-principal', onclick: guardarPeso }, 'Guardar')), 'Pesaje');
+    h('button', { type: 'button', class: 'boton boton-principal', onclick: guardarPeso }, 'Guardar'),
+    anotados.length > 0 && [
+      h('p', { class: 'etiqueta separador' }, 'Tus últimos pesajes'),
+      h('ul', { class: 'pesajes' }, anotados.map(([k, d]) => h('li', null,
+        h('span', { class: 'pesaje-fecha' }, fechaCorta(k)),
+        h('span', { class: 'pesaje-valor' }, `${nf1.format(d.peso)} kg`),
+        h('button', { type: 'button', class: 'enlace chico', 'aria-label': `Borrar el pesaje del ${fechaCorta(k)}`, onclick: () => borrarPesaje(k) }, 'Borrar')))),
+    ]), 'Pesaje');
   input.focus();
+}
+
+// Deja el peso de un día como estaba. Sirve para deshacer y para borrar.
+function ponerPesaje(k, peso) {
+  if (!datos.dias[k]) {
+    if (peso == null) return;
+    datos.dias[k] = nuevoDia();
+  }
+  datos.dias[k].peso = peso;
+  if (diaVacio(datos.dias[k])) delete datos.dias[k];
+  guardar();
+  render();
 }
 
 // Se carga una vez por mes: el informe de la nutricionista o las medidas propias.
@@ -902,7 +879,13 @@ function tarjetaMedicionMes() {
 function tarjetaObjetivo() {
   const o = datos.objetivos;
   const e = estadoMetrica(o.principal);
-  if (!e) return null;
+  if (!e) {
+    // Sin la clave ya hay una tarjeta que pide el link. Con la clave, falta la primera medición.
+    if (!hayClave()) return null;
+    return h('section', { class: 'tarjeta objetivo', 'aria-label': 'Tu objetivo' },
+      h('div', { class: 'tarjeta-cab' }, h('p', { class: 'etiqueta' }, 'Tu objetivo'), h('span', { class: 'tarjeta-sub' }, METRICAS[o.principal].nombre)),
+      h('p', { class: 'texto' }, 'Todavía no hay datos para calcularlo. Cargá una medición y acá vas a ver cómo vas contra la meta.'));
+  }
   const def = METRICAS[e.k];
   const eq = e.meta != null ? equivalenciaMeta(e.k, e.meta) : null;
   const equivale = eq ? `, que son ${eq}` : '';
@@ -919,7 +902,7 @@ function tarjetaObjetivo() {
         h('div', { class: 'mes-meta' },
           h('div', { class: 'mes-meta-texto' },
             h('p', { class: 'etiqueta' }, `Meta de ${MESES[esc.mes]}`),
-            h('p', { class: 'fila-sub' }, esc.cumplioMes ? `La cumpliste. ${ritmo(esc)}.` : `Faltan ${fmtMetrica(e.k, esc.faltaMes)}. ${ritmo(esc)}.`)),
+            h('p', { class: 'fila-sub' }, esc.previo || (esc.mantener && esc.cumplioMes) ? `${ritmo(esc)}.` : esc.cumplioMes ? `La cumpliste. ${ritmo(esc)}.` : `Faltan ${fmtMetrica(e.k, esc.faltaMes)}. ${ritmo(esc)}.`)),
           h('span', { class: 'mes-meta-valor' }, fmtMetrica(e.k, esc.metaMes))),
         h('button', { type: 'button', class: 'enlace', onclick: () => hojaMeta(e.k) }, 'Ver mes a mes'),
       ]
@@ -928,7 +911,8 @@ function tarjetaObjetivo() {
 
 // Doce tramos, uno por mes. Cada uno se pinta cuando el mes cierra: lleno si llegaste a la meta de ese mes.
 function tiraEscalones(esc) {
-  return h('div', { class: 'escalones', role: 'img', 'aria-label': `${textoCierres(esc)}. Estás en ${MESES[esc.mes]}.` },
+  const enCurso = esc.cerrados < 12 && !esc.previo ? ` Estás en ${MESES[esc.mes]}.` : '';
+  return h('div', { class: 'escalones', role: 'img', 'aria-label': `${textoCierres(esc)}.${enCurso}` },
     esc.cierres.map((c, i) => h('span', { class: `escalon ${c}` },
       h('span', { class: 'escalon-barra' }),
       h('span', { class: 'escalon-mes' }, MESES[i][0].toUpperCase()))));
@@ -942,11 +926,12 @@ function tarjetaMetricas() {
   const o = datos.objetivos;
   const estados = Object.keys(METRICAS).filter((k) => k !== o.principal).map(estadoMetrica).filter(Boolean);
   if (!estados.length) return null;
-  const ultima = datos.mediciones[datos.mediciones.length - 1];
+  // Cada mosaico muestra su último dato. El peso puede ser de un pesaje posterior a la medición.
+  const ultimoDato = estados.reduce((max, e) => (e.actual.k > max ? e.actual.k : max), '');
   return h('section', { class: 'tarjeta', 'aria-label': 'Tus métricas' },
     h('div', { class: 'tarjeta-cab' },
       h('h2', { class: 'tarjeta-titulo' }, 'Tus métricas'),
-      ultima && h('span', { class: 'tarjeta-sub' }, `Medido el ${fechaCorta(ultima.fecha)}`)),
+      ultimoDato && h('span', { class: 'tarjeta-sub' }, `Datos al ${fechaCorta(ultimoDato)}`)),
     h('div', { class: 'metricas' }, estados.map((e) => {
       const def = METRICAS[e.k];
       const esc = escalones(e);
@@ -954,7 +939,7 @@ function tarjetaMetricas() {
         return h('div', { class: 'metrica fija' },
           h('span', { class: 'etiqueta' }, def.corto || def.nombre),
           h('span', { class: 'metrica-valor' }, fmtMetrica(e.k, e.actual.valor)),
-          h('span', { class: 'metrica-pie' }, 'No cambia, es la base del índice'));
+          h('span', { class: 'metrica-pie' }, 'Sin meta, es la base del índice'));
       }
       return h('button', { type: 'button', class: 'metrica', onclick: () => hojaMeta(e.k) },
         // La barra deja cortar el nombre ahí y no a mitad de palabra.
@@ -963,8 +948,8 @@ function tarjetaMetricas() {
         esc
           ? [
             tiraMini(esc),
-            h('span', { class: 'metrica-pie' }, `${mayuscula(MESES[esc.mes])}: ${fmtMetrica(e.k, esc.metaMes, false)}`),
-            h('span', { class: 'metrica-pie' }, `Meta: ${fmtMetrica(e.k, e.meta, false)}`),
+            esc.mes !== MES_PICO && h('span', { class: 'metrica-pie' }, `${mayuscula(MESES[esc.mes])}: ${fmtMetrica(e.k, esc.metaMes, false)}`),
+            h('span', { class: 'metrica-pie' }, `Octubre: ${fmtMetrica(e.k, e.meta, false)}`),
           ]
           : h('span', { class: 'metrica-pie poner' }, 'Poner meta'));
     })),
@@ -1277,8 +1262,7 @@ function graficoMensual(e, esc, puntos, ancho) {
     s('stop', { offset: '1', class: 'relleno-bajo' }))));
   // Sin grilla: solo los valores del eje, apenas marcados.
   for (const v of eje.valores) g.append(s('text', { x: m.izq - 8, y: y(v) + 4, class: 'eje-texto', 'text-anchor': 'end' }, eje.formato.format(v)));
-  const mesInicio = MESES_CORTOS[deClave(e.inicio.k).getMonth()];
-  [[0, mesInicio], [3, 'mar'], [6, 'jun'], [9, 'sep'], [12, 'dic']].forEach(([i, t]) => {
+  [[0, 'arranque'], [4, 'abr'], [8, 'ago'], [12, 'dic']].forEach(([i, t]) => {
     g.append(s('text', { x: x(i), y: alto - 6, class: 'eje-texto', 'text-anchor': i === 0 ? 'start' : i === 12 ? 'end' : 'middle' }, t));
   });
   if (esc) {
@@ -1375,6 +1359,7 @@ function hojaMeta(k) {
   const guardarMeta = (principal) => {
     const v = leerDecimal(texto);
     if (v == null && !principal) { error.textContent = 'Escribí la meta en números.'; return; }
+    if (v != null && (v < def.min || v > def.max)) { error.textContent = `La meta tiene que estar entre ${fmtMetrica(k, def.min, false)} y ${fmtMetrica(k, def.max)}.`; return; }
     if (v != null) o.metas[k] = num(v, def.min, def.max, def.dec);
     if (principal) o.principal = k;
     guardar();
@@ -1394,10 +1379,11 @@ function hojaMeta(k) {
         h('dt', { class: i === esc.mes ? 'actual' : '' }, mayuscula(MESES[i])),
         h('dd', { class: esc.cierres[i] === 'cumplido' ? 'logrado' : '' }, fmtMetrica(k, v),
           esc.cierres[i] === 'cumplido' && h('span', { class: 'medida-dif' }, '  Cumplida'),
-          esc.cierres[i] === 'no' && h('span', { class: 'medida-dif' }, '  No llegaste')),
+          esc.cierres[i] === 'no' && h('span', { class: 'medida-dif' }, '  No llegaste'),
+          esc.cierres[i] === 'sin' && h('span', { class: 'medida-dif' }, '  Sin medición')),
       ])),
     ],
-    campo('Meta', h('input', {
+    campo('Meta para octubre', h('input', {
       type: 'text', inputmode: 'decimal', class: 'campo-input', autocomplete: 'off', value: texto,
       oninput: (ev) => { texto = ev.target.value; error.textContent = ''; pintarEquivalencia(); },
     }), def.unidad),
@@ -1450,7 +1436,7 @@ function tarjetaMediciones() {
     const previo = anterior ? f(anterior) : null;
     const formato = dec === 2 ? nf2f : nf1;
     return h('div', { class: 'medida' },
-      h('p', { class: 'etiqueta' }, nombre),
+      h('p', { class: 'etiqueta' }, nombre.replace('/', '/\u200b')),
       h('p', { class: 'medida-valor' }, formato.format(v)),
       previo != null && h('p', { class: 'medida-dif' }, `${conSigno(v - previo, dec)} desde la anterior`));
   }).filter(Boolean) : [];
@@ -1473,9 +1459,9 @@ function tarjetaMediciones() {
     ideal && `Peso ideal según la OMS: ${nf1.format(ideal.pesoIdeal)} kg${ideal.pesoIdealMin != null && ideal.pesoIdealMax != null ? `, con un rango de ${nf1.format(ideal.pesoIdealMin)} a ${nf1.format(ideal.pesoIdealMax)}` : ''}.`,
   ].filter(Boolean);
 
-  return h('section', { class: 'tarjeta', 'aria-label': 'Tus datos' },
+  return h('section', { class: 'tarjeta', 'aria-label': 'Mediciones' },
     h('div', { class: 'tarjeta-cab' },
-      h('h2', { class: 'tarjeta-titulo' }, 'Tus datos'),
+      h('h2', { class: 'tarjeta-titulo' }, 'Mediciones'),
       ultima && h('span', { class: 'tarjeta-sub' }, `${lista.length} ${lista.length === 1 ? 'medición' : 'mediciones'}`)),
     ultima
       ? [
@@ -1496,32 +1482,90 @@ function tarjetaMediciones() {
 function tablaMediciones(lista, campos) {
   const cabecera = h('tr', null, h('th', { scope: 'col' }, 'Fecha'), campos.map((k) => h('th', { scope: 'col' }, CAMPOS_MEDICION[k].nombre)));
   const filas = [...lista].reverse().map((m) => h('tr', null,
-    h('th', { scope: 'row' }, fechaCorta(m.fecha)),
+    h('th', { scope: 'row' }, h('button', { type: 'button', class: 'fecha-fila', onclick: () => hojaUnaMedicion(m.id) }, fechaCorta(m.fecha))),
     campos.map((k) => h('td', null, m[k] == null ? '' : (CAMPOS_MEDICION[k].dec ? nf1 : nf0).format(m[k])))));
   return h('details', { class: 'tabla-detalle' },
     h('summary', null, 'Ver todas'),
+    h('p', { class: 'fila-sub' }, 'Tocá una fecha para ver esa medición completa o borrarla.'),
     h('div', { class: 'tabla-scroll' }, h('table', { class: 'tabla' }, h('thead', null, cabecera), h('tbody', null, filas))));
+}
+
+function hojaUnaMedicion(id) {
+  const m = datos.mediciones.find((x) => x.id === id);
+  if (!m) return;
+  const delPlan = datos.plan && datos.plan.mediciones.some((x) => x.fecha === m.fecha);
+  const filas = Object.entries(CAMPOS_MEDICION).filter(([k]) => m[k] != null);
+  const borrar = () => {
+    const i = datos.mediciones.indexOf(m);
+    datos.mediciones.splice(i, 1);
+    guardar();
+    cerrarHoja();
+    render();
+    avisar(`Borraste la medición del ${fechaCorta(m.fecha)}`, () => {
+      datos.mediciones.push(m);
+      datos.mediciones.sort((a, b) => a.fecha.localeCompare(b.fecha));
+      guardar();
+      render();
+    });
+  };
+  abrirHoja(fechaConAnio(m.fecha), h('div', { class: 'hoja-contenido formulario' },
+    m.nota && h('p', { class: 'texto' }, m.nota),
+    h('dl', { class: 'lista-medidas' }, filas.map(([k, c]) => [h('dt', null, c.nombre), h('dd', null, valorMedicion(m, k))])),
+    delPlan && h('p', { class: 'fila-sub' }, 'Viene del informe de tu nutricionista. Si la borrás, vuelve la próxima vez que se actualice el plan.'),
+    h('button', { type: 'button', class: 'boton boton-peligro', onclick: borrar }, 'Borrar esta medición')), 'Medición');
 }
 
 function hojaMedicion() {
   const v = { fecha: hoyClave(), nota: '' };
+  const textos = {};
   const error = h('p', { class: 'error', role: 'alert' });
-  const campos = Object.entries(CAMPOS_MEDICION).filter(([, c]) => c.formulario).map(([k, c]) => campo(c.nombre, h('input', {
-    type: 'text', inputmode: 'decimal', class: 'campo-input', autocomplete: 'off', oninput: (e) => { v[k] = leerDecimal(e.target.value); },
+  const yaHay = h('p', { class: 'fila-sub' });
+  const avisarSiYaHay = () => {
+    yaHay.textContent = datos.mediciones.some((x) => x.fecha === v.fecha) ? 'Ese día ya tiene una medición. Lo que cargues la completa y pisa solo los números que escribas.' : '';
+  };
+  avisarSiYaHay();
+  const enFormulario = Object.entries(CAMPOS_MEDICION).filter(([, c]) => c.formulario);
+  const campos = enFormulario.map(([k, c]) => campo(c.nombre, h('input', {
+    type: 'text', inputmode: 'decimal', class: 'campo-input', autocomplete: 'off', oninput: (e) => { textos[k] = e.target.value; error.textContent = ''; },
   }), c.unidad));
   const guardarMedicion = () => {
+    if (!esFecha(v.fecha)) { error.textContent = 'Elegí la fecha de la medición.'; return; }
+    if (v.fecha > hoyClave()) { error.textContent = 'La fecha no puede ser después de hoy.'; return; }
+    // Un número fuera de rango se rechaza con el rango a la vista, en vez de recortarlo sin avisar.
+    for (const [k, c] of enFormulario) {
+      const texto = (textos[k] || '').trim();
+      v[k] = null;
+      if (!texto) continue;
+      const n = leerDecimal(texto);
+      if (n == null) { error.textContent = `${c.nombre} tiene que ser un número.`; return; }
+      if (n < c.min || n > c.max) { error.textContent = `${c.nombre} tiene que estar entre ${c.min} y ${c.max} ${c.unidad}.`; return; }
+      v[k] = n;
+    }
     const m = saneaMedicion(v);
-    if (!m) { error.textContent = 'Cargá la fecha y al menos un número.'; return; }
-    datos.mediciones = datos.mediciones.filter((x) => x.fecha !== m.fecha);
-    datos.mediciones.push(m);
-    datos.mediciones.sort((a, b) => a.fecha.localeCompare(b.fecha));
+    if (!m) { error.textContent = 'Cargá al menos un número.'; return; }
+    // Si ese día ya hay una medición, los números nuevos la completan, como hace el plan.
+    const previa = datos.mediciones.find((x) => x.fecha === m.fecha);
+    const copia = previa ? { ...previa } : null;
+    if (previa) {
+      for (const k of Object.keys(CAMPOS_MEDICION)) if (m[k] != null) previa[k] = m[k];
+      if (m.nota) previa.nota = m.nota;
+    } else {
+      datos.mediciones.push(m);
+      datos.mediciones.sort((a, b) => a.fecha.localeCompare(b.fecha));
+    }
     guardar();
     cerrarHoja();
     render();
-    avisar('Medición guardada');
+    avisar(previa ? 'Medición completada' : 'Medición guardada', () => {
+      if (copia) Object.assign(previa, copia);
+      else datos.mediciones = datos.mediciones.filter((x) => x.id !== m.id);
+      guardar();
+      render();
+    });
   };
   abrirHoja('Nueva medición', h('div', { class: 'hoja-contenido formulario' },
-    campo('Fecha', h('input', { type: 'date', class: 'campo-input', value: v.fecha, onchange: (e) => { v.fecha = e.target.value; } })),
+    campo('Fecha', h('input', { type: 'date', class: 'campo-input', value: v.fecha, max: hoyClave(), onchange: (e) => { v.fecha = e.target.value; error.textContent = ''; avisarSiYaHay(); } })),
+    yaHay,
     h('div', { class: 'dos-columnas' }, campos),
     campo('Nota', h('input', { type: 'text', class: 'campo-input', maxlength: 80, autocomplete: 'off', placeholder: 'Medición 2', oninput: (e) => { v.nota = e.target.value; } })),
     error,
@@ -1547,6 +1591,10 @@ function vistaAjustes() {
           h('details', { class: 'tabla-detalle' }, h('summary', null, 'Cargar un plan nuevo'), h('div', { class: 'hoja-contenido formulario plegado' }, formularioLink('Cargar el plan'))),
         ]
         : [h('p', { class: 'texto' }, 'Pegá tu link personal para cargar el plan y las mediciones.'), formularioLink('Abrir el plan')]),
+    window.tema && h('section', { class: 'tarjeta', 'aria-label': 'Apariencia' },
+      h('h2', { class: 'tarjeta-titulo' }, 'Apariencia'),
+      segmentado([['auto', 'Automática'], ['claro', 'Clara'], ['oscuro', 'Oscura']], window.tema.elegido(), (v) => { window.tema.elegir(v); render(); }, 'Apariencia'),
+      h('p', { class: 'fila-sub' }, 'La automática sigue el modo del teléfono.')),
     !instalada && h('section', { class: 'tarjeta', 'aria-label': 'Instalar' },
       h('h2', { class: 'tarjeta-titulo' }, 'Usala como app'),
       h('p', { class: 'texto' }, 'En el iPhone, abrila en Safari, tocá Compartir y después Agregar a inicio. En Android, Chrome la ofrece en su menú como Instalar app.'),
@@ -1558,8 +1606,7 @@ function vistaAjustes() {
       h('button', { type: 'button', class: 'boton boton-principal', onclick: exportar }, 'Bajar una copia'),
       h('button', { type: 'button', class: 'boton', onclick: () => archivo.click() }, 'Cargar una copia'),
       archivo,
-      h('button', { type: 'button', class: 'boton boton-peligro', onclick: borrarTodo }, 'Borrar todo')),
-    h('p', { class: 'pie' }, `Versión ${VERSION}`));
+      h('button', { type: 'button', class: 'boton boton-peligro', onclick: borrarTodo }, 'Borrar todo')));
 }
 
 async function exportar() {
@@ -1653,12 +1700,18 @@ else actualizarPlan();
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   // Cuando llega una versión nueva de la app, se recarga una vez. La primera instalación no recarga.
+  // Si hay una hoja abierta espera a que se cierre, para no perder lo que se estaba escribiendo.
   const habiaVersion = Boolean(navigator.serviceWorker.controller);
   let recargando = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!habiaVersion || recargando) return;
+  const recargar = () => {
+    if (recargando) return;
     recargando = true;
     location.reload();
+  };
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!habiaVersion || recargando) return;
+    if (hoja.open) hoja.addEventListener('close', recargar, { once: true });
+    else recargar();
   });
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }

@@ -1,11 +1,14 @@
 // Guarda la app para que abra sin conexión. Siempre intenta la red primero,
 // así cada versión nueva llega sola.
-const CACHE = 'seguimiento-2027-v18';
+const CACHE = 'seguimiento-2027-v19';
+// Las fotos van en un cache aparte que no se borra con cada versión: cada una tiene un nombre propio y no cambia.
+const FOTOS = 'seguimiento-2027-fotos';
 const ARCHIVOS = [
   './',
   './index.html',
   './styles.css',
   './app.js',
+  './tema.js',
   './manifest.webmanifest',
   './icons/icon.svg',
   './icons/icon-192.png',
@@ -20,7 +23,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((claves) => Promise.all(claves.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((claves) => Promise.all(claves.filter((k) => k !== CACHE && k !== FOTOS).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -29,12 +32,20 @@ self.addEventListener('fetch', (e) => {
   const pedido = e.request;
   if (pedido.method !== 'GET' || new URL(pedido.url).origin !== self.location.origin) return;
   e.respondWith((async () => {
-    const cache = await caches.open(CACHE);
-    // Las fotos no cambian nunca: cada una tiene un nombre propio. Se sirven desde el teléfono si ya están.
+    // Una foto se sirve desde el teléfono si ya está. Si no, se baja sin apuro, aunque la red ande lenta.
     if (new URL(pedido.url).pathname.includes('/fotos/')) {
-      const guardada = await cache.match(pedido);
+      const fotos = await caches.open(FOTOS);
+      const guardada = await fotos.match(pedido);
       if (guardada) return guardada;
+      try {
+        const respuesta = await fetch(pedido);
+        if (respuesta.ok) fotos.put(pedido, respuesta.clone());
+        return respuesta;
+      } catch {
+        return Response.error();
+      }
     }
+    const cache = await caches.open(CACHE);
     try {
       const respuesta = await Promise.race([
         fetch(pedido),

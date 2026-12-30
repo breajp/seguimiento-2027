@@ -6,12 +6,14 @@ Se publica en GitHub Pages: https://breajp.github.io/seguimiento-2027/
 
 ## Cómo funciona
 
-No se registran entrenos, comidas ni agua. El peso se anota cada vez que hay un pesaje, con el botón de Inicio, y una vez por mes se carga la medición: el informe de la nutricionista o las medidas propias.
+No se registran entrenos, comidas ni agua. El peso se anota cada vez que hay un pesaje, con el botón de Inicio, y una vez por mes se carga la medición: el informe de la nutricionista o las medidas propias. Si el mismo día hay pesaje y medición, vale el pesaje. Una medición con una fecha que ya existe completa la que había, y un número fuera de rango se rechaza mostrando el rango. Los pesajes se borran desde la hoja de peso y las mediciones desde la tabla de Evolución, tocando la fecha.
 
-- **Inicio** arranca con el objetivo principal partido en doce meses, con la meta del mes y si vas al día. Las metas siguen una curva: enero arranca un poco peor, de febrero a octubre se mejora hasta la meta y en noviembre y diciembre se cede un poco. Cada mes se pinta cuando cierra, lleno si se llegó a su meta. Debajo muestra cada métrica con su valor, la meta del mes y la final, y si ya se cargó la medición del mes.
-- **Evolución** grafica cada métrica mes a mes: tu línea y, punteada, la del objetivo, que va del arranque a la meta de diciembre. Abajo están los datos de la última medición: índices, perímetros, pliegues y las cinco masas, con la tabla de todas.
-- **Comidas** junta ideas que entran en el plan, sin repetir, para desayuno y merienda, almuerzo, cena y entre comidas. Abre en la comida que toca según la hora. Debajo dice cómo armar el plato y lista los alimentos que entran. Las ideas van en `ideas` del plan cifrado; si un plan no las trae, salen del menú y de las opciones. Cada idea puede traer `foto`, una imagen de `fotos/` con nombre al azar para que el repo no diga qué plato es, y `macros` con proteína, carbohidratos, grasas y calorías aproximados. Las fotos se generaron con Figma AI y el service worker las guarda en el teléfono la primera vez.
-- **Ajustes** carga el plan con el link y baja o carga una copia de los datos.
+El arranque de cada métrica es el último dato de antes de 2027, o el primero del año si no hay. La meta que se pone es la de octubre, el punto más alto de la curva.
+
+- **Inicio** arranca con el objetivo principal partido en doce meses, con la meta del mes y si vas al día. Las metas siguen una curva: enero arranca un poco peor, de febrero a octubre se mejora hasta la meta y en noviembre y diciembre se cede un poco. Cada mes se pinta cuando cierra con el último valor medido en ese mes: lleno si llegó a su meta, rayado en rojo si no, y con solo el borde si no hubo medición. Debajo muestra cada métrica con su valor, la meta del mes y la de octubre, el somatotipo de Heath y Carter en la somatocarta y si ya se cargó la medición del mes.
+- **Evolución** grafica cada métrica mes a mes: tu línea como un área suave y, punteada, la curva del objetivo. Abajo, en Mediciones, están los datos de la última: índices, perímetros, pliegues y las cinco masas, con la tabla de todas.
+- **Comidas** junta ideas que entran en el plan, sin repetir, para desayuno y merienda, almuerzo, cena y entre comidas. Abre en la comida que toca según la hora. Debajo dice cómo armar el plato y lista los alimentos que entran. Las ideas van en `ideas` del plan cifrado; si un plan no las trae, salen del menú y de las opciones. Cada idea puede traer `foto`, una imagen de `fotos/` con nombre al azar para que el repo no diga qué plato es, y `macros` con proteína, carbohidratos, grasas y calorías aproximados. Las fotos se generaron con Figma AI y el service worker las guarda en el teléfono la primera vez, en un cache aparte que no se borra con cada versión.
+- **Ajustes** carga el plan con el link, elige la apariencia clara, oscura o la del teléfono, y baja o carga una copia de los datos.
 
 Las metas se cambian tocando cada métrica. Las que no se ponen a mano salen de las otras: la masa muscular sale del índice músculo/óseo y la masa ósea; la adiposa es el peso meta menos el músculo, el hueso, la piel y la masa residual de la última medición; de ahí salen el índice adiposo/muscular y el IMC.
 
@@ -21,9 +23,9 @@ Los datos quedan en el `localStorage` del teléfono y nunca salen de ahí. No ha
 
 El plan y las mediciones son datos de salud y el repo es público, así que `plan.cifrado.json` va cifrado con AES-GCM de 256 bits. La clave viaja en el fragmento del link personal, `#plan=<clave>`, que el navegador nunca manda al servidor. Al abrir el link, la app baja el archivo, lo descifra en el teléfono, lo valida, lo guarda en `localStorage` y borra la clave de la barra de direcciones.
 
-En el iPhone, la app instalada en la pantalla de inicio no comparte los datos con Safari. Por eso el link también se puede pegar en Plan o en Ajustes.
+En el iPhone, la app instalada en la pantalla de inicio no comparte los datos con Safari. Por eso el link también se puede pegar en Inicio, en Comidas o en Ajustes.
 
-La clave queda guardada en el teléfono. Cada vez que la app abre con conexión, compara la versión de `plan.cifrado.json` con la que tiene y, si cambió, la baja sola. Las mediciones nuevas completan las que tienen la misma fecha.
+La clave queda guardada en el teléfono. Cada vez que la app abre con conexión, compara la versión de `plan.cifrado.json` con la que tiene y, si cambió, la baja sola. Las mediciones nuevas completan las que tienen la misma fecha. La versión incluye `ESQUEMA_PLAN` de `app.js`, que sube cuando el plan trae campos nuevos, para que un teléfono que lo bajó con una app vieja lo vuelva a bajar entero.
 
 La clave no está en el repo. Para cifrar un plan nuevo:
 
@@ -37,10 +39,11 @@ Imprime una clave nueva. Para mantener la anterior, y que el link de siempre sig
 
 - `index.html`: la estructura y la política de seguridad de contenido.
 - `app.js`: toda la lógica, sin dependencias.
-- `styles.css`: el diseño.
+- `styles.css`: el diseño, con los dos temas en variables.
+- `tema.js`: pone el tema antes de pintar la página, para que no parpadee.
 - `plan.cifrado.json`: el plan de nutrición cifrado.
 - `herramientas/cifrar-plan.mjs`: cifra el plan.
-- `sw.js`: guarda la app para que abra sin conexión. Pide siempre la red primero, así cada versión nueva llega sola.
+- `sw.js`: guarda la app para que abra sin conexión. Pide siempre la red primero, así cada versión nueva llega sola. Si llega una versión con una hoja abierta, la app recarga recién al cerrarla.
 - `manifest.webmanifest` e `icons/`: para instalarla en la pantalla de inicio.
 
 ## Probarla en local

@@ -27,6 +27,14 @@ En el iPhone, la app instalada en la pantalla de inicio no comparte los datos co
 
 La clave queda guardada en el teléfono. Cada vez que la app abre con conexión, compara la versión de `plan.cifrado.json` con la que tiene y, si cambió, la baja sola. Las mediciones nuevas completan las que tienen la misma fecha. La versión incluye `ESQUEMA_PLAN` de `app.js`, que sube cuando el plan trae campos nuevos, para que un teléfono que lo bajó con una app vieja lo vuelva a bajar entero.
 
+## Compartir con otro teléfono
+
+El teléfono que carga los datos puede publicarlos para que otro teléfono con el link, el de la nutricionista, los vea sin poder cambiarlos. Se activa en Ajustes, en Compartir, pegando un permiso de GitHub de grano fino que solo tiene el repo `breajp/seguimiento-2027-datos` con Contents en lectura y escritura. Ese repo es aparte para que el permiso no pueda tocar el código de esta app.
+
+Cada vez que algo cambia, la app cifra los pesajes, las mediciones y las metas con la misma clave del plan y escribe `datos.cifrado.json` en ese repo con la API de GitHub. Un teléfono sin permiso lee el archivo sin autenticarse, lo descifra y reemplaza con eso sus pesajes, mediciones y metas. Ahí la app esconde lo que sirve para cargar o cambiar datos. La primera vez guarda una copia de lo que ese teléfono tenía, y si después se activa el permiso en él, esa copia se suma a lo publicado. Si dos teléfonos publican, el segundo suma lo que ya estaba antes de escribir.
+
+El permiso queda solo en el `localStorage` del teléfono, no va en la copia de los datos y se borra con Borrar todo. Si vence, Ajustes lo dice y hay que crear otro.
+
 La clave no está en el repo. Para cifrar un plan nuevo:
 
 ```sh
@@ -63,4 +71,5 @@ GitHub Pages publica la rama `main` desde la raíz. Al cambiar algún archivo, c
 - No tiene dependencias ni build, así que Dependabot no tiene manifests que revisar y no hay `.github/dependabot.yml`.
 - El repo tiene prendidas las alertas de Dependabot, sus PRs de seguridad, el secret scanning y el push protection.
 - Todo el texto, el del usuario y el del plan, se inserta con `textContent`, nunca como HTML.
-- La política de seguridad de contenido solo deja cargar scripts, estilos e imágenes del mismo sitio.
+- La política de seguridad de contenido solo deja cargar scripts, estilos e imágenes del mismo sitio, y conectarse al mismo sitio y a `api.github.com`.
+- El permiso de GitHub para compartir alcanza solo al repo de datos, que guarda un archivo cifrado y autenticado con AES-GCM: con el permiso no se puede leer nada ni tocar la app.

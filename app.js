@@ -183,6 +183,7 @@ const deClave = (k) => {
 };
 const hoyClave = () => aClave(new Date());
 const diasEntre = (a, b) => Math.round((deClave(b) - deClave(a)) / 864e5);
+const esMomento = (t) => typeof t === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/.test(t) && !Number.isNaN(Date.parse(t));
 const esFecha = (k) => typeof k === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(k) && aClave(deClave(k)) === k;
 const mayuscula = (t) => t.replace(/^./, (c) => c.toUpperCase());
 
@@ -367,7 +368,10 @@ function sanear(o) {
   }
   const mediciones = (Array.isArray(o.mediciones) ? o.mediciones : []).slice(0, 200).map(saneaMedicion).filter(Boolean).sort((a, b) => a.fecha.localeCompare(b.fecha));
   const planVersion = typeof o.planVersion === 'string' && /^[A-Za-z0-9_-]{8,40}$/.test(o.planVersion) ? o.planVersion : null;
-  return { version: VERSION, objetivos: saneaObjetivos(o.objetivos), dias, mediciones, plan: saneaPlan(o.plan), planVersion };
+  const espejo = o.espejo && typeof o.espejo === 'object' && esMomento(o.espejo.actualizado)
+    ? { actualizado: o.espejo.actualizado, version: typeof o.espejo.version === 'string' && /^[a-f0-9]{40}$/.test(o.espejo.version) ? o.espejo.version : null }
+    : null;
+  return { version: VERSION, objetivos: saneaObjetivos(o.objetivos), dias, mediciones, plan: saneaPlan(o.plan), planVersion, espejo };
 }
 
 function diaVacio(d) {
@@ -375,7 +379,7 @@ function diaVacio(d) {
     && MOMENTOS.every(([m]) => !d.comidas[m]);
 }
 
-const datosVacios = () => ({ version: VERSION, objetivos: saneaObjetivos({}), dias: {}, mediciones: [], plan: null, planVersion: null });
+const datosVacios = () => ({ version: VERSION, objetivos: saneaObjetivos({}), dias: {}, mediciones: [], plan: null, planVersion: null, espejo: null });
 
 function cargar() {
   try {
@@ -394,7 +398,9 @@ function guardar() {
     localStorage.setItem(CLAVE, JSON.stringify(datos));
   } catch {
     avisar('No se pudo guardar. El teléfono no tiene lugar para más datos.');
+    return;
   }
+  if (hayPermiso()) marcarCambio();
 }
 
 // Pesos del día y de las mediciones, uno por fecha.
@@ -572,10 +578,28 @@ async function bajarPlanCifrado() {
   return resp.json();
 }
 
+function bytesAb64(bytes) {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+const claveAes = (claveTexto, uso) => crypto.subtle.importKey('raw', b64aBytes(claveTexto), { name: 'AES-GCM' }, false, [uso]);
+
+async function cifrarSobre(objeto, claveTexto) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const cifrado = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await claveAes(claveTexto, 'encrypt'), new TextEncoder().encode(JSON.stringify(objeto)));
+  return { v: 1, iv: bytesAb64(iv), datos: bytesAb64(new Uint8Array(cifrado)) };
+}
+
+async function descifrarSobre(sobre, claveTexto) {
+  if (!sobre || typeof sobre.iv !== 'string' || typeof sobre.datos !== 'string') throw new Error('sobre');
+  const plano = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64aBytes(sobre.iv) }, await claveAes(claveTexto, 'decrypt'), b64aBytes(sobre.datos));
+  return JSON.parse(new TextDecoder().decode(plano));
+}
+
 async function descifrarPlan(sobre, claveTexto) {
-  const clave = await crypto.subtle.importKey('raw', b64aBytes(claveTexto), { name: 'AES-GCM' }, false, ['decrypt']);
-  const plano = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64aBytes(sobre.iv) }, clave, b64aBytes(sobre.datos));
-  const plan = saneaPlan(JSON.parse(new TextDecoder().decode(plano)));
+  const plan = saneaPlan(await descifrarSobre(sobre, claveTexto));
   if (!plan) throw new Error('plan vacío');
   return plan;
 }
@@ -602,9 +626,13 @@ function aplicarPlan(plan, version) {
   guardar();
 }
 
-function hayClave() {
-  try { return /^[A-Za-z0-9_-]{43}$/.test(localStorage.getItem(CLAVE_PLAN) || ''); } catch { return false; }
+function leerClavePlan() {
+  try {
+    const c = localStorage.getItem(CLAVE_PLAN) || '';
+    return /^[A-Za-z0-9_-]{43}$/.test(c) ? c : null;
+  } catch { return null; }
 }
+const hayClave = () => Boolean(leerClavePlan());
 
 function recordarClave(clave) {
   try { localStorage.setItem(CLAVE_PLAN, clave); } catch { /* sin lugar: se vuelve a pegar el link */ }
@@ -638,6 +666,7 @@ async function cargarPlanConClave(clave, irAInicio = false) {
   if (irAInicio) estado.tab = 'inicio';
   render({ arriba: irAInicio });
   avisar('Tu plan quedó guardado en este teléfono');
+  actualizarCompartidos();
 }
 
 async function revisarLinkDelPlan() {
@@ -682,6 +711,274 @@ function formularioLink(textoBoton) {
     error,
     boton,
   ];
+}
+
+// ---------------------------------------------------------------------------
+// Compartir: el teléfono que carga los datos los publica cifrados con la clave del plan, y los otros
+// teléfonos con el link los leen y los muestran sin poder cambiarlos. El permiso de GitHub alcanza solo
+// al repo de datos, así que no puede tocar el código de la app.
+// ---------------------------------------------------------------------------
+
+const REPO_DATOS = 'breajp/seguimiento-2027-datos';
+const API_DATOS = `https://api.github.com/repos/${REPO_DATOS}/contents/datos.cifrado.json`;
+const CLAVE_PERMISO = 'seguimiento-2027-permiso';
+const CLAVE_PUBLICADO = 'seguimiento-2027-publicado';
+const CLAVE_RESPALDO = 'seguimiento-2027-respaldo';
+// Crea un permiso que vence en un año y solo escribe contenidos. El repo se elige a mano en el formulario.
+const LINK_PERMISO = 'https://github.com/settings/personal-access-tokens/new?name=Seguimiento+2027&description=Publica+los+datos+cifrados+de+la+app&expires_in=366&contents=write';
+const FORMATO_PERMISO = /^github_pat_[A-Za-z0-9_]{20,250}$/;
+
+function leerPermiso() {
+  try {
+    const t = localStorage.getItem(CLAVE_PERMISO) || '';
+    return FORMATO_PERMISO.test(t) ? t : null;
+  } catch { return null; }
+}
+const hayPermiso = () => Boolean(leerPermiso());
+const esEspejo = () => !hayPermiso() && Boolean(datos.espejo);
+
+function momentoCorto(iso) {
+  const d = new Date(iso);
+  return `${d.getDate()} ${MESES_CORTOS[d.getMonth()]} a las ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+// Un error con un texto que se puede mostrar tal cual.
+function fallo(texto) {
+  const e = new Error(texto);
+  e.paraMostrar = true;
+  return e;
+}
+
+function falloGitHub(status, escribiendo) {
+  if (status === 401) return fallo('El permiso de GitHub venció o no es válido. Creá uno nuevo.');
+  if (escribiendo && (status === 403 || status === 404)) return fallo('El permiso no deja escribir en seguimiento-2027-datos. Revisá que tenga ese repo y Contents en Read and write.');
+  return fallo('GitHub no respondió. Se reintenta solo.');
+}
+
+function estadoPublicacion() {
+  try {
+    const e = JSON.parse(localStorage.getItem(CLAVE_PUBLICADO) || '{}');
+    return {
+      cambio: esMomento(e.cambio) ? e.cambio : null,
+      publicado: esMomento(e.publicado) ? e.publicado : null,
+      error: typeof e.error === 'string' ? txt(e.error, 200) : null,
+    };
+  } catch { return { cambio: null, publicado: null, error: null }; }
+}
+
+function anotarPublicacion(cambios) {
+  try { localStorage.setItem(CLAVE_PUBLICADO, JSON.stringify({ ...estadoPublicacion(), ...cambios })); } catch { /* sin lugar */ }
+}
+
+const hayCambiosSinPublicar = () => {
+  const e = estadoPublicacion();
+  return Boolean(e.cambio && (!e.publicado || e.cambio > e.publicado));
+};
+
+let publicarTimer = null;
+function marcarCambio() {
+  anotarPublicacion({ cambio: new Date().toISOString() });
+  clearTimeout(publicarTimer);
+  publicarTimer = setTimeout(publicar, 1500);
+}
+
+// Lo que se publica: los pesajes, las mediciones y las metas. El plan ya lo tiene cada teléfono.
+function paqueteDeDatos() {
+  return {
+    v: 1,
+    actualizado: new Date().toISOString(),
+    pesajes: Object.entries(datos.dias).filter(([, d]) => d.peso != null).map(([k, d]) => [k, d.peso]),
+    mediciones: datos.mediciones,
+    metas: datos.objetivos.metas,
+    principal: datos.objetivos.principal,
+  };
+}
+
+function saneaPaquete(p) {
+  if (!p || typeof p !== 'object' || !esMomento(p.actualizado)) return null;
+  const c = CAMPOS_MEDICION.peso;
+  const pesajes = {};
+  for (const par of (Array.isArray(p.pesajes) ? p.pesajes : []).slice(0, 3000)) {
+    if (!Array.isArray(par) || !esFecha(par[0])) continue;
+    const peso = num(par[1], c.min, c.max, c.dec);
+    if (peso != null) pesajes[par[0]] = peso;
+  }
+  return {
+    actualizado: p.actualizado,
+    pesajes,
+    mediciones: (Array.isArray(p.mediciones) ? p.mediciones : []).slice(0, 200).map(saneaMedicion).filter(Boolean).sort((a, b) => a.fecha.localeCompare(b.fecha)),
+    metas: saneaMetas(p.metas),
+    principal: METRICAS[p.principal] && !METRICAS[p.principal].fija ? p.principal : null,
+  };
+}
+
+function pedirGitHub(metodo, cuerpo, permiso) {
+  const headers = { Accept: 'application/vnd.github+json' };
+  if (permiso) {
+    headers.Authorization = `Bearer ${permiso}`;
+    headers['X-GitHub-Api-Version'] = '2022-11-28';
+  }
+  if (cuerpo) headers['Content-Type'] = 'application/json';
+  return fetch(API_DATOS, { method: metodo, headers, body: cuerpo ? JSON.stringify(cuerpo) : undefined, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
+}
+
+// Devuelve el sobre cifrado y su versión en GitHub, o null si todavía no se publicó nada.
+async function leerRemoto(permiso) {
+  const r = await pedirGitHub('GET', null, permiso);
+  if (r.status === 404) return null;
+  if (!r.ok) throw falloGitHub(r.status, false);
+  const j = await r.json();
+  const texto = new TextDecoder().decode(b64aBytes(String(j.content || '').replace(/\s/g, '')));
+  return { sha: typeof j.sha === 'string' ? j.sha : null, sobre: JSON.parse(texto) };
+}
+
+let publicando = false;
+let publicarOtraVez = false;
+let shaRemoto = null;
+
+async function publicar() {
+  clearTimeout(publicarTimer);
+  const permiso = leerPermiso();
+  const clave = leerClavePlan();
+  if (!permiso || !clave) return false;
+  if (publicando) { publicarOtraVez = true; return false; }
+  publicando = true;
+  const momento = new Date().toISOString();
+  try {
+    const contenido = btoa(JSON.stringify(await cifrarSobre(paqueteDeDatos(), clave)));
+    // Si otro teléfono publicó en el medio, GitHub rechaza la versión vieja: se relee y se vuelve a intentar.
+    for (let intento = 0; intento < 2; intento++) {
+      if (shaRemoto == null || intento > 0) {
+        const remoto = await leerRemoto(permiso);
+        shaRemoto = remoto ? remoto.sha : null;
+      }
+      const r = await pedirGitHub('PUT', { message: 'Datos actualizados', content: contenido, ...(shaRemoto ? { sha: shaRemoto } : {}) }, permiso);
+      if (r.ok) {
+        const j = await r.json();
+        shaRemoto = j.content && typeof j.content.sha === 'string' ? j.content.sha : null;
+        anotarPublicacion({ publicado: momento, error: null });
+        return true;
+      }
+      if (r.status !== 409 && r.status !== 422) throw falloGitHub(r.status, true);
+    }
+    throw fallo('GitHub no respondió. Se reintenta solo.');
+  } catch (e) {
+    const texto = e && e.paraMostrar ? e.message : navigator.onLine === false ? 'Sin conexión. Se publica cuando vuelva.' : 'No se pudo publicar. Se reintenta solo.';
+    anotarPublicacion({ error: texto });
+    return false;
+  } finally {
+    publicando = false;
+    if (publicarOtraVez) {
+      publicarOtraVez = false;
+      publicar();
+    }
+  }
+}
+
+// En un teléfono sin permiso, lo publicado reemplaza los pesajes, las mediciones y las metas.
+async function actualizarCompartidos() {
+  const clave = leerClavePlan();
+  if (hayPermiso() || !clave || navigator.onLine === false) return;
+  try {
+    const remoto = await leerRemoto(null);
+    if (!remoto) {
+      // Si se dejó de publicar, el teléfono se queda con lo último que vio y vuelve a cargar por su cuenta.
+      if (datos.espejo) {
+        datos.espejo = null;
+        guardar();
+        render();
+      }
+      return;
+    }
+    // Cada publicación tiene una versión distinta en GitHub, aunque dos salgan en el mismo segundo.
+    if (datos.espejo && remoto.sha && datos.espejo.version === remoto.sha) return;
+    const p = saneaPaquete(await descifrarSobre(remoto.sobre, clave));
+    if (!p) return;
+    // La primera vez se guarda una copia de lo que este teléfono tenía cargado por su cuenta.
+    if (!datos.espejo) {
+      try { if (!localStorage.getItem(CLAVE_RESPALDO)) localStorage.setItem(CLAVE_RESPALDO, JSON.stringify(datos)); } catch { /* sin lugar */ }
+    }
+    datos.dias = Object.fromEntries(Object.entries(p.pesajes).map(([k, peso]) => [k, { ...nuevoDia(), peso }]));
+    datos.mediciones = p.mediciones;
+    datos.objetivos.metas = p.metas;
+    if (p.principal) datos.objetivos.principal = p.principal;
+    datos.espejo = { actualizado: p.actualizado, version: remoto.sha && /^[a-f0-9]{40}$/.test(remoto.sha) ? remoto.sha : null };
+    guardar();
+    render();
+  } catch (e) {
+    console.warn('No se pudieron leer los datos compartidos', e);
+  }
+}
+
+// Lo ya publicado se suma a lo de este teléfono antes de publicar, para no pisar nada.
+function sumarPaquete(p) {
+  for (const [k, peso] of Object.entries(p.pesajes)) {
+    if (datos.dias[k] && datos.dias[k].peso != null) continue;
+    if (!datos.dias[k]) datos.dias[k] = nuevoDia();
+    datos.dias[k].peso = peso;
+  }
+  for (const m of p.mediciones) {
+    const previa = datos.mediciones.find((x) => x.fecha === m.fecha);
+    if (!previa) {
+      datos.mediciones.push({ ...m, id: nuevoId() });
+      continue;
+    }
+    for (const k of Object.keys(CAMPOS_MEDICION)) if (previa[k] == null && m[k] != null) previa[k] = m[k];
+  }
+  datos.mediciones.sort((a, b) => a.fecha.localeCompare(b.fecha));
+  for (const [k, v] of Object.entries(p.metas)) if (datos.objetivos.metas[k] == null) datos.objetivos.metas[k] = v;
+}
+
+// Lo que este teléfono tenía cargado antes de pasar a mostrar lo publicado.
+function respaldoComoPaquete() {
+  try {
+    const t = localStorage.getItem(CLAVE_RESPALDO);
+    if (!t) return null;
+    const r = sanear(JSON.parse(t));
+    const pesajes = Object.fromEntries(Object.entries(r.dias).filter(([, d]) => d.peso != null).map(([k, d]) => [k, d.peso]));
+    return { pesajes, mediciones: r.mediciones, metas: r.objetivos.metas };
+  } catch { return null; }
+}
+
+async function activarPermiso(texto) {
+  const permiso = String(texto || '').trim();
+  if (!FORMATO_PERMISO.test(permiso)) throw fallo('Ese texto no es un permiso de GitHub. Empieza con github_pat_.');
+  const clave = leerClavePlan();
+  if (!clave) throw fallo('Primero abrí tu plan con el link personal.');
+  const remoto = await leerRemoto(permiso);
+  if (remoto) {
+    let p = null;
+    try { p = saneaPaquete(await descifrarSobre(remoto.sobre, clave)); } catch { throw fallo('Lo publicado no abre con la clave de este link.'); }
+    if (p) sumarPaquete(p);
+  }
+  const respaldo = respaldoComoPaquete();
+  if (respaldo) sumarPaquete(respaldo);
+  shaRemoto = remoto ? remoto.sha : null;
+  try { localStorage.setItem(CLAVE_PERMISO, permiso); } catch { throw fallo('No se pudo guardar el permiso en este teléfono.'); }
+  datos.espejo = null;
+  guardar();
+  if (await publicar()) {
+    try { localStorage.removeItem(CLAVE_RESPALDO); } catch { /* nada que borrar */ }
+    return;
+  }
+  const error = estadoPublicacion().error;
+  try { localStorage.removeItem(CLAVE_PERMISO); } catch { /* nada que borrar */ }
+  throw fallo(error || 'No se pudo publicar.');
+}
+
+function quitarPermiso() {
+  clearTimeout(publicarTimer);
+  try {
+    localStorage.removeItem(CLAVE_PERMISO);
+    localStorage.removeItem(CLAVE_PUBLICADO);
+  } catch { /* nada que borrar */ }
+}
+
+async function sincronizar() {
+  await actualizarPlan();
+  if (hayPermiso()) {
+    if (hayCambiosSinPublicar()) publicar();
+  } else await actualizarCompartidos();
 }
 
 // ---------------------------------------------------------------------------
@@ -786,8 +1083,9 @@ function vistaInicio() {
         h('p', { class: 'sobre' }, sobre),
         h('h1', { class: 'titulo' }, String(ANIO)),
         h('p', { class: 'bajada' }, mayuscula(fechaLarga(hoy)))),
-      h('div', { class: 'cabecera-botones' },
+      !esEspejo() && h('div', { class: 'cabecera-botones' },
         h('button', { type: 'button', class: 'boton boton-chico boton-principal', onclick: hojaPeso }, icono('mas'), 'Anotar peso'))),
+    esEspejo() && h('p', { class: 'fila-sub nota-espejo' }, `Se actualiza solo con lo que se carga en el otro teléfono. Último cambio el ${momentoCorto(datos.espejo.actualizado)}.`),
     !hayClave() && tarjetaSinClave(),
     tarjetaObjetivo(),
     tarjetaMetricas(),
@@ -873,8 +1171,8 @@ function tarjetaMedicionMes() {
   return h('section', { class: 'tarjeta medicion-mes', 'aria-label': 'Medición del mes' },
     h('div', { class: 'mes-meta-texto' },
       h('p', { class: 'etiqueta' }, `Medición de ${MESES[deClave(hoy).getMonth()]}`),
-      h('p', { class: 'fila-sub' }, delMes ? `Cargada el ${fechaCorta(delMes.fecha)}.` : 'Todavía no la cargaste.')),
-    h('button', { type: 'button', class: `boton boton-chico${delMes ? '' : ' boton-principal'}`, onclick: hojaMedicion }, delMes ? 'Cargar otra' : 'Cargar'));
+      h('p', { class: 'fila-sub' }, delMes ? `Cargada el ${fechaCorta(delMes.fecha)}.` : esEspejo() ? 'Todavía no se cargó.' : 'Todavía no la cargaste.')),
+    !esEspejo() && h('button', { type: 'button', class: `boton boton-chico${delMes ? '' : ' boton-principal'}`, onclick: hojaMedicion }, delMes ? 'Cargar otra' : 'Cargar'));
 }
 
 function tarjetaObjetivo() {
@@ -907,7 +1205,7 @@ function tarjetaObjetivo() {
           h('span', { class: 'mes-meta-valor' }, fmtMetrica(e.k, esc.metaMes))),
         h('button', { type: 'button', class: 'enlace', onclick: () => hojaMeta(e.k) }, 'Ver mes a mes'),
       ]
-      : h('button', { type: 'button', class: 'boton', onclick: () => hojaMeta(e.k) }, 'Poné tu meta'));
+      : !esEspejo() && h('button', { type: 'button', class: 'boton', onclick: () => hojaMeta(e.k) }, 'Poné tu meta'));
 }
 
 // Doce tramos, uno por mes. Cada uno se pinta cuando el mes cierra: lleno si llegaste a la meta de ese mes.
@@ -952,7 +1250,7 @@ function tarjetaMetricas() {
             esc.mes !== 11 && h('span', { class: 'metrica-pie' }, `${mayuscula(MESES[esc.mes])}: ${fmtMetrica(e.k, esc.metaMes, false)}`),
             h('span', { class: 'metrica-pie' }, `Diciembre: ${fmtMetrica(e.k, e.meta, false)}`),
           ]
-          : h('span', { class: 'metrica-pie poner' }, 'Poner meta'));
+          : h('span', { class: `metrica-pie${esEspejo() ? '' : ' poner'}` }, esEspejo() ? 'Sin meta' : 'Poner meta'));
     })),
     h('button', { type: 'button', class: 'enlace', onclick: () => irA('evolucion') }, 'Ver la evolución'));
 }
@@ -1191,7 +1489,7 @@ function tarjetaEvolucion(e, ancho) {
     h('div', { class: 'leyenda' },
       h('span', { class: 'leyenda-item' }, h('span', { class: 'muestra vos' }), 'Vos'),
       esc && h('span', { class: 'leyenda-item' }, h('span', { class: 'muestra objetivo' }), `Objetivo, ${fmtMetrica(e.k, e.meta)} en diciembre`)),
-    h('button', { type: 'button', class: 'enlace chico', onclick: () => hojaMeta(e.k) }, esc ? 'Ver mes a mes' : 'Poner meta'));
+    (esc || !esEspejo()) && h('button', { type: 'button', class: 'enlace chico', onclick: () => hojaMeta(e.k) }, esc ? 'Ver mes a mes' : 'Poner meta'));
 }
 
 function marcasEje(lo, hi) {
@@ -1384,15 +1682,18 @@ function hojaMeta(k) {
           esc.cierres[i] === 'sin' && h('span', { class: 'medida-dif' }, '  Sin medición')),
       ])),
     ],
-    campo('Meta para diciembre', h('input', {
-      type: 'text', inputmode: 'decimal', class: 'campo-input', autocomplete: 'off', value: texto,
-      oninput: (ev) => { texto = ev.target.value; error.textContent = ''; pintarEquivalencia(); },
-    }), def.unidad),
-    equivalencia,
-    error,
-    h('button', { type: 'button', class: 'boton boton-principal', onclick: () => guardarMeta(false) }, 'Guardar la meta'),
-    o.principal !== k && h('button', { type: 'button', class: 'boton', onclick: () => guardarMeta(true) }, 'Que sea mi objetivo principal'),
-    o.metas[k] != null && h('button', {
+    esEspejo() && h('p', { class: 'fila-sub' }, 'La meta se cambia desde el teléfono que carga los datos.'),
+    !esEspejo() && [
+      campo('Meta para diciembre', h('input', {
+        type: 'text', inputmode: 'decimal', class: 'campo-input', autocomplete: 'off', value: texto,
+        oninput: (ev) => { texto = ev.target.value; error.textContent = ''; pintarEquivalencia(); },
+      }), def.unidad),
+      equivalencia,
+      error,
+      h('button', { type: 'button', class: 'boton boton-principal', onclick: () => guardarMeta(false) }, 'Guardar la meta'),
+      o.principal !== k && h('button', { type: 'button', class: 'boton', onclick: () => guardarMeta(true) }, 'Que sea mi objetivo principal'),
+    ],
+    !esEspejo() && o.metas[k] != null && h('button', {
       type: 'button',
       class: 'boton boton-peligro',
       onclick: () => {
@@ -1477,7 +1778,7 @@ function tarjetaMediciones() {
         lista.length > 1 && tablaMediciones(lista, principales),
       ]
       : h('p', { class: 'vacio' }, 'Cuando te midan, cargá los números acá para ver cómo cambian.'),
-    h('button', { type: 'button', class: 'boton', onclick: hojaMedicion }, icono('mas'), 'Agregar una medición'));
+    !esEspejo() && h('button', { type: 'button', class: 'boton', onclick: hojaMedicion }, icono('mas'), 'Agregar una medición'));
 }
 
 function tablaMediciones(lista, campos) {
@@ -1487,7 +1788,7 @@ function tablaMediciones(lista, campos) {
     campos.map((k) => h('td', null, m[k] == null ? '' : (CAMPOS_MEDICION[k].dec ? nf1 : nf0).format(m[k])))));
   return h('details', { class: 'tabla-detalle' },
     h('summary', null, 'Ver todas'),
-    h('p', { class: 'fila-sub' }, 'Tocá una fecha para ver esa medición completa o borrarla.'),
+    h('p', { class: 'fila-sub' }, esEspejo() ? 'Tocá una fecha para ver esa medición completa.' : 'Tocá una fecha para ver esa medición completa o borrarla.'),
     h('div', { class: 'tabla-scroll' }, h('table', { class: 'tabla' }, h('thead', null, cabecera), h('tbody', null, filas))));
 }
 
@@ -1513,7 +1814,7 @@ function hojaUnaMedicion(id) {
     m.nota && h('p', { class: 'texto' }, m.nota),
     h('dl', { class: 'lista-medidas' }, filas.map(([k, c]) => [h('dt', null, c.nombre), h('dd', null, valorMedicion(m, k))])),
     delPlan && h('p', { class: 'fila-sub' }, 'Viene del informe de tu nutricionista. Si la borrás, vuelve la próxima vez que se actualice el plan.'),
-    h('button', { type: 'button', class: 'boton boton-peligro', onclick: borrar }, 'Borrar esta medición')), 'Medición');
+    !esEspejo() && h('button', { type: 'button', class: 'boton boton-peligro', onclick: borrar }, 'Borrar esta medición')), 'Medición');
 }
 
 function hojaMedicion() {
@@ -1592,6 +1893,7 @@ function vistaAjustes() {
           h('details', { class: 'tabla-detalle' }, h('summary', null, 'Cargar un plan nuevo'), h('div', { class: 'hoja-contenido formulario plegado' }, formularioLink('Cargar el plan'))),
         ]
         : [h('p', { class: 'texto' }, 'Pegá tu link personal para cargar el plan y las mediciones.'), formularioLink('Abrir el plan')]),
+    tarjetaCompartir(),
     window.tema && h('section', { class: 'tarjeta', 'aria-label': 'Apariencia' },
       h('h2', { class: 'tarjeta-titulo' }, 'Apariencia'),
       segmentado([['auto', 'Automática'], ['claro', 'Clara'], ['oscuro', 'Oscura']], window.tema.elegido(), (v) => { window.tema.elegir(v); render(); }, 'Apariencia'),
@@ -1608,6 +1910,80 @@ function vistaAjustes() {
       h('button', { type: 'button', class: 'boton', onclick: () => archivo.click() }, 'Cargar una copia'),
       archivo,
       h('button', { type: 'button', class: 'boton boton-peligro', onclick: borrarTodo }, 'Borrar todo')));
+}
+
+function tarjetaCompartir() {
+  if (!hayClave()) return null;
+  if (hayPermiso()) {
+    const e = estadoPublicacion();
+    return h('section', { class: 'tarjeta formulario', 'aria-label': 'Compartir' },
+      h('h2', { class: 'tarjeta-titulo' }, 'Compartir'),
+      h('p', { class: 'texto' }, 'Este teléfono publica cifrado todo lo que cargás. Quien abra tu link lo ve a los pocos minutos, sin poder cambiarlo.'),
+      e.error ? h('p', { class: 'error' }, e.error) : h('p', { class: 'fila-sub' }, e.publicado ? `Publicado el ${momentoCorto(e.publicado)}.` : 'Todavía no se publicó.'),
+      h('button', {
+        type: 'button',
+        class: 'boton',
+        onclick: async (ev) => {
+          ev.currentTarget.disabled = true;
+          const ok = await publicar();
+          render();
+          avisar(ok ? 'Publicado' : 'No se pudo publicar');
+        },
+      }, 'Publicar ahora'),
+      h('button', {
+        type: 'button',
+        class: 'boton boton-peligro',
+        onclick: () => {
+          if (!window.confirm('Este teléfono deja de publicar. Lo ya publicado queda y los otros teléfonos lo siguen viendo. ¿Seguir?')) return;
+          quitarPermiso();
+          render();
+          avisar('Este teléfono dejó de publicar');
+        },
+      }, 'Dejar de publicar desde acá'));
+  }
+  let texto = '';
+  const error = h('p', { class: 'error', role: 'alert' });
+  const boton = h('button', {
+    type: 'button',
+    class: 'boton boton-principal',
+    onclick: async () => {
+      error.textContent = '';
+      boton.disabled = true;
+      try {
+        await activarPermiso(texto);
+        render();
+        avisar('Listo. Este teléfono publica lo que cargás');
+      } catch (e) {
+        error.textContent = e && e.paraMostrar ? e.message : 'No se pudo activar. Probá de nuevo.';
+        boton.disabled = false;
+      }
+    },
+  }, 'Activar');
+  const pasos = h('ol', { class: 'pasos' },
+    h('li', null, 'Abrí GitHub con este botón. El permiso ya viene armado.'),
+    h('li', null, 'En Repository access elegí Only select repositories y marcá seguimiento-2027-datos.'),
+    h('li', null, 'Tocá Generate token, copialo y pegalo acá.'));
+  const formulario = [
+    pasos,
+    h('a', { class: 'boton', href: LINK_PERMISO, target: '_blank', rel: 'noopener noreferrer' }, 'Crear el permiso en GitHub'),
+    campo('Permiso', h('input', {
+      type: 'password', class: 'campo-input', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', placeholder: 'github_pat_…',
+      oninput: (ev) => { texto = ev.target.value; error.textContent = ''; },
+    })),
+    error,
+    boton,
+  ];
+  return h('section', { class: 'tarjeta formulario', 'aria-label': 'Compartir' },
+    h('h2', { class: 'tarjeta-titulo' }, 'Compartir'),
+    esEspejo()
+      ? [
+        h('p', { class: 'texto' }, `Este teléfono muestra lo que se carga en el otro, sin poder cambiarlo. Último cambio el ${momentoCorto(datos.espejo.actualizado)}.`),
+        h('details', { class: 'tabla-detalle' }, h('summary', null, 'Cargar desde este teléfono'), h('div', { class: 'hoja-contenido formulario plegado' }, formulario)),
+      ]
+      : [
+        h('p', { class: 'texto' }, 'Para que tu nutricionista vea lo que cargás, este teléfono lo puede publicar cifrado. Ella lo ve abriendo tu link. Hace falta un permiso de GitHub, que se crea una vez.'),
+        formulario,
+      ]);
 }
 
 async function exportar() {
@@ -1649,9 +2025,14 @@ async function importar(e) {
 }
 
 function borrarTodo() {
-  if (!window.confirm('Se borran las mediciones, las metas y el plan de este teléfono. No se puede deshacer. ¿Seguir?')) return;
+  if (!window.confirm('Se borran las mediciones, las metas y el plan de este teléfono, y deja de publicar. Lo ya publicado queda en GitHub. No se puede deshacer. ¿Seguir?')) return;
+  // El permiso se va primero, así guardar no publica los datos vacíos.
+  quitarPermiso();
   datos = datosVacios();
-  try { localStorage.removeItem(CLAVE_PLAN); } catch { /* nada que borrar */ }
+  try {
+    localStorage.removeItem(CLAVE_PLAN);
+    localStorage.removeItem(CLAVE_RESPALDO);
+  } catch { /* nada que borrar */ }
   guardar();
   render();
   avisar('Borraste todo');
@@ -1681,8 +2062,8 @@ document.addEventListener('visibilitychange', () => {
     diaAbierto = hoyClave();
     render();
   }
-  // El iPhone deja la app abierta en segundo plano por horas: al volver se buscan el plan y la versión nuevos.
-  actualizarPlan();
+  // El iPhone deja la app abierta en segundo plano por horas: al volver se buscan el plan, los datos y la versión nuevos.
+  sincronizar();
   if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistration().then((r) => r && r.update()).catch(() => {});
 });
 
@@ -1694,9 +2075,11 @@ window.addEventListener('storage', (e) => {
 });
 window.addEventListener('hashchange', revisarLinkDelPlan);
 
+window.addEventListener('online', sincronizar);
+
 render();
 if (location.hash.includes('plan=')) revisarLinkDelPlan();
-else actualizarPlan();
+else sincronizar();
 
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

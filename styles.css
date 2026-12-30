@@ -291,6 +291,7 @@ button { cursor: pointer; }
 .boton-principal:active { filter: brightness(1.08); }
 .boton-principal .icono { stroke-width: 2; }
 .boton-peligro { background: none; border-color: transparent; color: var(--peligro); min-height: 44px; }
+a.boton { text-decoration: none; }
 .boton-chico { width: auto; min-height: 40px; padding: 8px 16px; font-size: 14.5px; border-radius: 12px; flex: none; }
 
 /* Comidas */
@@ -727,3 +728,7 @@ button { cursor: pointer; }
 .pesajes li:last-child { border-bottom: 0; }
 .pesaje-fecha { color: var(--tinta-2); font-size: 14.5px; }
 .pesaje-valor { font-size: 15px; font-variant-numeric: tabular-nums; }
+
+/* Compartir */
+.pasos { display: flex; flex-direction: column; gap: 6px; margin: 0; padding-left: 20px; color: var(--tinta-2); font-size: 14.5px; line-height: 1.5; }
+.nota-espejo { margin: -6px 2px 0; }

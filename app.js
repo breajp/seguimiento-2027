@@ -542,6 +542,12 @@ function estadoMetrica(k) {
 }
 
 // El camino a la meta se parte en doce escalones iguales, uno por cada mes del año.
+// Cuánto del camino a la meta tiene que estar hecho al cerrar cada mes. Enero arranca un poco peor,
+// de febrero a octubre se mejora parejo hasta la meta y en noviembre y diciembre se cede un poco.
+const MES_PICO = 9;
+const CURVA = [-0.05, ...Array.from({ length: MES_PICO }, (_, i) => -0.05 + (1.05 * (i + 1)) / MES_PICO), 0.95, 0.9];
+const TEXTO_CURVA = 'Enero arranca un poco peor, de febrero a octubre mejora hasta la meta y en noviembre y diciembre cede un poco.';
+
 function escalones(e) {
   if (!e || e.meta == null) return null;
   const hoy = hoyClave();
@@ -550,11 +556,16 @@ function escalones(e) {
   const redondo = (v) => Math.round(v * escala) / escala;
   const total = e.meta - e.inicio.valor;
   const sentido = Math.sign(total) || 1;
-  const metas = Array.from({ length: 12 }, (_, i) => redondo(e.inicio.valor + (total * (i + 1)) / 12));
+  const metas = CURVA.map((f) => redondo(e.inicio.valor + total * f));
   const actual = redondo(e.actual.valor);
   const llego = (v) => sentido * (actual - v) >= -1e-9;
-  const logrados = metas.filter(llego).length;
   const metaMes = metas[mes];
+  const cumplioMes = llego(metaMes);
+  // Los meses de atraso cuentan hasta el último mes cuya meta ya alcanzás.
+  let ultimo = -1;
+  for (let i = 0; i <= mes; i++) if (llego(metas[i])) ultimo = i;
+  const atraso = cumplioMes ? 0 : mes - ultimo;
+  const adelantado = cumplioMes && (mes < MES_PICO ? llego(metas[mes + 1]) : mes > MES_PICO && llego(metas[MES_PICO]));
   const faltaMes = Math.abs(metaMes - actual);
   // Un mes cuenta recién cuando cierra, con el último valor que había ese día.
   const cerrados = hoy < `${ANIO}-01-01` ? 0 : hoy >= `${ANIO + 1}-01-01` ? 12 : mes;
@@ -571,7 +582,7 @@ function escalones(e) {
     return v != null && sentido * (redondo(v) - m) >= -1e-9 ? 'cumplido' : 'no';
   });
   const cumplidos = cierres.filter((c) => c === 'cumplido').length;
-  return { mes, metas, logrados, metaMes, faltaMes, cumplioMes: llego(metaMes), atraso: Math.max(0, mes - logrados), cerrados, cierres, cumplidos };
+  return { mes, metas, metaMes, faltaMes, cumplioMes, atraso, adelantado, cerrados, cierres, cumplidos };
 }
 
 function textoCierres(esc) {
@@ -581,7 +592,7 @@ function textoCierres(esc) {
 
 function ritmo(esc) {
   if (esc.atraso > 0) return `Atrasado ${esc.atraso} ${esc.atraso === 1 ? 'mes' : 'meses'}`;
-  if (esc.logrados > esc.mes + 1) return 'Adelantado';
+  if (esc.adelantado) return 'Adelantado';
   return 'Al día';
 }
 
@@ -900,7 +911,7 @@ function tarjetaObjetivo() {
     h('div', { class: 'tarjeta-cab' }, h('p', { class: 'etiqueta' }, 'Tu objetivo'), h('span', { class: 'tarjeta-sub' }, def.nombre)),
     h('div', { class: 'heroe' },
       h('span', { class: 'heroe-num' }, fmtMetrica(e.k, e.actual.valor, false)),
-      h('span', { class: 'heroe-de' }, e.meta != null ? `meta de ${fmtMetrica(e.k, e.meta)}${equivale}` : (def.unidad || 'hoy'))),
+      h('span', { class: 'heroe-de' }, e.meta != null ? `meta de ${fmtMetrica(e.k, e.meta)} para octubre${equivale}` : (def.unidad || 'hoy'))),
     esc
       ? [
         tiraEscalones(esc),
@@ -1193,7 +1204,7 @@ function tarjetaEvolucion(e, ancho) {
     graficoMensual(e, esc, puntosMensuales(e), ancho),
     h('div', { class: 'leyenda' },
       h('span', { class: 'leyenda-item' }, h('span', { class: 'muestra vos' }), 'Vos'),
-      esc && h('span', { class: 'leyenda-item' }, h('span', { class: 'muestra objetivo' }), `Objetivo, ${fmtMetrica(e.k, e.meta)} en diciembre`)),
+      esc && h('span', { class: 'leyenda-item' }, h('span', { class: 'muestra objetivo' }), `Objetivo, ${fmtMetrica(e.k, e.meta)} en octubre`)),
     h('button', { type: 'button', class: 'enlace chico', onclick: () => hojaMeta(e.k) }, esc ? 'Ver mes a mes' : 'Poner meta'));
 }
 
@@ -1213,8 +1224,8 @@ function graficoMensual(e, esc, puntos, ancho) {
   const alto = 170;
   const m = { arriba: 12, abajo: 24, izq: 42, der: 12 };
   const nombre = METRICAS[e.k].nombre;
-  const objetivo = (i) => e.inicio.valor + ((e.meta - e.inicio.valor) * i) / 12;
-  const valores = puntos.map((p) => p.valor).concat(esc ? [e.inicio.valor, e.meta] : []);
+  const objetivo = (i) => (i === 0 ? e.inicio.valor : esc.metas[i - 1]);
+  const valores = puntos.map((p) => p.valor).concat(esc ? [e.inicio.valor, ...esc.metas] : []);
   let lo = Math.min(...valores);
   let hi = Math.max(...valores);
   const margen = (hi - lo) * 0.12 || Math.abs(hi) * 0.04 || 1;
@@ -1229,7 +1240,7 @@ function graficoMensual(e, esc, puntos, ancho) {
   const y = (v) => m.arriba + ph - ((v - lo) / (hi - lo)) * ph;
   const cont = h('div', { class: 'grafico' });
   const tip = burbuja(cont);
-  const resumen = esc ? `${nombre}: arrancaste en ${fmtMetrica(e.k, e.inicio.valor)}, hoy ${fmtMetrica(e.k, e.actual.valor)}, meta ${fmtMetrica(e.k, e.meta)} en diciembre` : `${nombre}: hoy ${fmtMetrica(e.k, e.actual.valor)}`;
+  const resumen = esc ? `${nombre}: arrancaste en ${fmtMetrica(e.k, e.inicio.valor)}, hoy ${fmtMetrica(e.k, e.actual.valor)}, meta ${fmtMetrica(e.k, e.meta)} en octubre` : `${nombre}: hoy ${fmtMetrica(e.k, e.actual.valor)}`;
   const g = s('svg', { width: ancho, height: alto, viewBox: `0 0 ${ancho} ${alto}`, class: 'svg-grafico', role: 'img', 'aria-label': resumen });
   for (const v of eje.valores) {
     g.append(s('line', { x1: m.izq, x2: ancho - m.der, y1: y(v), y2: y(v), class: v === lo ? 'eje' : 'grilla' }));
@@ -1240,7 +1251,7 @@ function graficoMensual(e, esc, puntos, ancho) {
     g.append(s('text', { x: x(i), y: alto - 6, class: 'eje-texto', 'text-anchor': i === 0 ? 'start' : i === 12 ? 'end' : 'middle' }, t));
   });
   if (esc) {
-    g.append(s('path', { d: `M${x(0)},${y(objetivo(0))}L${x(12)},${y(e.meta)}`, class: 'linea-objetivo' }));
+    g.append(s('path', { d: Array.from({ length: 13 }, (_, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(objetivo(i)).toFixed(1)}`).join(''), class: 'linea-objetivo' }));
     g.append(s('circle', { cx: x(esc.mes + 1), cy: y(esc.metaMes), r: 4, class: 'punto-meta' }));
   }
   if (puntos.length > 1) g.append(s('path', { d: puntos.map((p, i) => `${i ? 'L' : 'M'}${x(p.i).toFixed(1)},${y(p.valor).toFixed(1)}`).join(''), class: 'linea' }));
@@ -1334,6 +1345,7 @@ function hojaMeta(k) {
     def.detalle && h('p', { class: 'fila-sub' }, `Se mide como ${def.detalle.toLowerCase()}.`),
     esc && [
       h('p', { class: 'etiqueta separador' }, 'Mes a mes'),
+      h('p', { class: 'fila-sub' }, TEXTO_CURVA),
       e.derivada && h('p', { class: 'fila-sub' }, `La meta de ${fmtMetrica(k, e.meta)} sale de ${e.origen}.`),
       h('dl', { class: 'lista-medidas mes-a-mes' }, esc.metas.map((v, i) => [
         h('dt', { class: i === esc.mes ? 'actual' : '' }, mayuscula(MESES[i])),

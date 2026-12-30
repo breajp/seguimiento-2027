@@ -5,6 +5,10 @@
 const CLAVE = 'seguimiento-2027';
 const ANIO = 2027;
 const VERSION = 2;
+// Sube cuando el plan trae campos nuevos. Así un teléfono que bajó el plan con una versión vieja
+// de la app, que descarta lo que no conoce, lo vuelve a bajar entero con la nueva.
+const ESQUEMA_PLAN = 3;
+const versionDelPlan = (iv) => `${iv}-e${ESQUEMA_PLAN}`;
 
 const OBJETIVOS_BASE = {
   agua: 8,
@@ -627,8 +631,8 @@ async function actualizarPlan() {
   if (!clave || !/^[A-Za-z0-9_-]{43}$/.test(clave) || navigator.onLine === false) return;
   try {
     const sobre = await bajarPlanCifrado();
-    if (sobre.iv === datos.planVersion) return;
-    aplicarPlan(await descifrarPlan(sobre, clave), sobre.iv);
+    if (versionDelPlan(sobre.iv) === datos.planVersion) return;
+    aplicarPlan(await descifrarPlan(sobre, clave), versionDelPlan(sobre.iv));
     render();
     avisar('Tu plan se actualizó');
   } catch (e) {
@@ -644,7 +648,7 @@ function extraerClave(texto) {
 
 async function cargarPlanConClave(clave) {
   const sobre = await bajarPlanCifrado();
-  aplicarPlan(await descifrarPlan(sobre, clave), sobre.iv);
+  aplicarPlan(await descifrarPlan(sobre, clave), versionDelPlan(sobre.iv));
   recordarClave(clave);
   estado.tab = 'inicio';
   render({ arriba: true });

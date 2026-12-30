@@ -15,7 +15,6 @@ const OBJETIVOS_BASE = {
   diasEntreno: 4,
   palta: 2,
   sueno: 7,
-  pesoMeta: null,
   inicioMenu: '2026-12-14',
 };
 
@@ -52,20 +51,49 @@ const INTENSIDADES = {
   fuerte: { nombre: 'Fuerte', factor: 1.25 },
 };
 
+// grupo ordena dónde se muestra cada dato; formulario dice si se carga a mano en una medición nueva.
 const CAMPOS_MEDICION = {
   peso: { nombre: 'Peso', unidad: 'kg', min: 30, max: 250, dec: 1, formulario: true },
-  cintura: { nombre: 'Cintura', unidad: 'cm', min: 40, max: 200, dec: 1, formulario: true },
-  cadera: { nombre: 'Cadera', unidad: 'cm', min: 40, max: 200, dec: 1, formulario: true },
-  pliegues: { nombre: 'Suma de 6 pliegues', unidad: 'mm', min: 10, max: 400, dec: 1, formulario: true },
-  muscular: { nombre: 'Masa muscular', unidad: 'kg', min: 5, max: 120, dec: 1, formulario: true },
-  adiposa: { nombre: 'Masa adiposa', unidad: 'kg', min: 1, max: 150, dec: 1, formulario: true },
-  osea: { nombre: 'Masa ósea', unidad: 'kg', min: 1, max: 30, dec: 1, formulario: true },
   talla: { nombre: 'Talla', unidad: 'cm', min: 100, max: 230, dec: 1 },
+  cintura: { nombre: 'Cintura', unidad: 'cm', min: 40, max: 200, dec: 1, formulario: true, grupo: 'perimetros' },
+  cadera: { nombre: 'Cadera', unidad: 'cm', min: 40, max: 200, dec: 1, formulario: true, grupo: 'perimetros' },
+  brazoFlex: { nombre: 'Brazo flexionado en tensión', unidad: 'cm', min: 10, max: 80, dec: 1, formulario: true, grupo: 'perimetros' },
+  brazoRelajado: { nombre: 'Brazo relajado', unidad: 'cm', min: 10, max: 80, dec: 1, formulario: true, grupo: 'perimetros' },
+  antebrazo: { nombre: 'Antebrazo', unidad: 'cm', min: 10, max: 60, dec: 1, grupo: 'perimetros' },
+  torax: { nombre: 'Tórax', unidad: 'cm', min: 50, max: 200, dec: 1, formulario: true, grupo: 'perimetros' },
+  musloSup: { nombre: 'Muslo superior', unidad: 'cm', min: 20, max: 120, dec: 1, formulario: true, grupo: 'perimetros' },
+  musloMed: { nombre: 'Muslo medial', unidad: 'cm', min: 20, max: 120, dec: 1, grupo: 'perimetros' },
+  pantorrilla: { nombre: 'Pantorrilla', unidad: 'cm', min: 15, max: 80, dec: 1, formulario: true, grupo: 'perimetros' },
+  pliegues: { nombre: 'Suma de 6 pliegues', unidad: 'mm', min: 10, max: 400, dec: 1, formulario: true },
+  pTriceps: { nombre: 'Tríceps', unidad: 'mm', min: 1, max: 80, dec: 1, grupo: 'pliegues' },
+  pSubescapular: { nombre: 'Subescapular', unidad: 'mm', min: 1, max: 80, dec: 1, grupo: 'pliegues' },
+  pSupraespinal: { nombre: 'Supraespinal', unidad: 'mm', min: 1, max: 80, dec: 1, grupo: 'pliegues' },
+  pAbdominal: { nombre: 'Abdominal', unidad: 'mm', min: 1, max: 80, dec: 1, grupo: 'pliegues' },
+  pMuslo: { nombre: 'Muslo medial', unidad: 'mm', min: 1, max: 80, dec: 1, grupo: 'pliegues' },
+  pPantorrilla: { nombre: 'Pantorrilla', unidad: 'mm', min: 1, max: 80, dec: 1, grupo: 'pliegues' },
+  muscular: { nombre: 'Masa muscular', unidad: 'kg', min: 5, max: 120, dec: 2, formulario: true },
+  adiposa: { nombre: 'Masa adiposa', unidad: 'kg', min: 1, max: 150, dec: 2, formulario: true },
+  osea: { nombre: 'Masa ósea', unidad: 'kg', min: 1, max: 30, dec: 2, formulario: true },
+  residual: { nombre: 'Masa residual', unidad: 'kg', min: 1, max: 40, dec: 2, grupo: 'masas' },
+  piel: { nombre: 'Masa de la piel', unidad: 'kg', min: 0.5, max: 10, dec: 2, grupo: 'masas' },
   imc: { nombre: 'IMC', unidad: '', min: 10, max: 60, dec: 1 },
   basal: { nombre: 'Metabolismo basal', unidad: 'kcal', min: 800, max: 4000, dec: 0 },
   pesoIdeal: { nombre: 'Peso ideal según la OMS', unidad: 'kg', min: 30, max: 200, dec: 1 },
   pesoIdealMin: { nombre: 'Mínimo', unidad: 'kg', min: 30, max: 200, dec: 1 },
   pesoIdealMax: { nombre: 'Máximo', unidad: 'kg', min: 30, max: 200, dec: 1 },
+};
+
+// Lo que se puede poner como objetivo. La dirección sale de la meta: si queda arriba del arranque, mejora subiendo.
+const METRICAS = {
+  imc: { nombre: 'IMC', unidad: '', dec: 1, min: 15, max: 40 },
+  imo: { nombre: 'Índice músculo/óseo', unidad: '', dec: 2, min: 2, max: 7 },
+  adm: { nombre: 'Índice adiposo/muscular', unidad: '', dec: 2, min: 0.1, max: 2 },
+  peso: { nombre: 'Peso', unidad: 'kg', dec: 1, min: 40, max: 200 },
+  brazoFlex: { nombre: 'Bíceps', unidad: 'cm', dec: 1, min: 20, max: 60, detalle: 'Brazo flexionado en tensión' },
+  muscular: { nombre: 'Masa muscular', unidad: 'kg', dec: 1, min: 10, max: 100 },
+  adiposa: { nombre: 'Masa adiposa', unidad: 'kg', dec: 1, min: 2, max: 80 },
+  pliegues: { nombre: 'Suma de 6 pliegues', unidad: 'mm', dec: 0, min: 20, max: 300 },
+  cintura: { nombre: 'Cintura', unidad: 'cm', dec: 1, min: 50, max: 150 },
 };
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -110,6 +138,7 @@ const NS = 'http://www.w3.org/2000/svg';
 const nf0 = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 0 });
 const nf1 = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 1 });
 const nf1f = new Intl.NumberFormat('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const nf2f = new Intl.NumberFormat('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 function h(tag, props, ...hijos) {
   const el = document.createElement(tag);
@@ -223,7 +252,7 @@ function horas(min) {
 
 function conSigno(n, dec = 1) {
   if (Math.abs(n) < 10 ** -dec / 2) return '0';
-  return `${n > 0 ? '+' : '−'}${(dec ? nf1 : nf0).format(Math.abs(n))}`;
+  return `${n > 0 ? '+' : '−'}${(dec === 2 ? nf2f : dec ? nf1 : nf0).format(Math.abs(n))}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -307,6 +336,8 @@ function saneaPlan(p) {
     palta: num(ob.palta, 0, 7, 0),
   };
   plan.mediciones = lista(p.mediciones, 50).map(saneaMedicion).filter(Boolean);
+  plan.metas = saneaMetas(p.metas);
+  plan.principal = METRICAS[p.principal] ? p.principal : null;
   return plan;
 }
 
@@ -321,10 +352,26 @@ function saneaObjetivos(ob) {
     diasEntreno: num(o.diasEntreno, 1, 7, 0) ?? OBJETIVOS_BASE.diasEntreno,
     palta: num(o.palta, 0, 7, 0) ?? OBJETIVOS_BASE.palta,
     sueno: num(o.sueno, 4, 12, 1) ?? OBJETIVOS_BASE.sueno,
-    pesoMeta: num(o.pesoMeta, 30, 250, 1),
     inicioMenu: esFecha(o.inicioMenu) ? o.inicioMenu : OBJETIVOS_BASE.inicioMenu,
+    metas: saneaMetas(o.metas),
+    principal: METRICAS[o.principal] ? o.principal : 'imc',
   };
   if (r.frutasMax < r.frutasMin) r.frutasMax = r.frutasMin;
+  // La versión 2 guardaba la meta de peso aparte.
+  if (r.metas.peso == null && o.pesoMeta != null) {
+    const pm = num(o.pesoMeta, METRICAS.peso.min, METRICAS.peso.max, 1);
+    if (pm != null) r.metas.peso = pm;
+  }
+  return r;
+}
+
+function saneaMetas(m) {
+  const fuente = m && typeof m === 'object' && !Array.isArray(m) ? m : {};
+  const r = {};
+  for (const [k, d] of Object.entries(METRICAS)) {
+    const v = num(fuente[k], d.min, d.max, d.dec);
+    if (v != null) r[k] = v;
+  }
   return r;
 }
 
@@ -353,7 +400,8 @@ function sanear(o) {
     if (!diaVacio(dia)) dias[f] = dia;
   }
   const mediciones = (Array.isArray(o.mediciones) ? o.mediciones : []).slice(0, 200).map(saneaMedicion).filter(Boolean).sort((a, b) => a.fecha.localeCompare(b.fecha));
-  return { version: VERSION, objetivos: saneaObjetivos(o.objetivos), dias, mediciones, plan: saneaPlan(o.plan) };
+  const planVersion = typeof o.planVersion === 'string' && /^[A-Za-z0-9_-]{8,40}$/.test(o.planVersion) ? o.planVersion : null;
+  return { version: VERSION, objetivos: saneaObjetivos(o.objetivos), dias, mediciones, plan: saneaPlan(o.plan), planVersion };
 }
 
 function diaVacio(d) {
@@ -361,7 +409,7 @@ function diaVacio(d) {
     && MOMENTOS.every(([m]) => !d.comidas[m]);
 }
 
-const datosVacios = () => ({ version: VERSION, objetivos: { ...OBJETIVOS_BASE }, dias: {}, mediciones: [], plan: null });
+const datosVacios = () => ({ version: VERSION, objetivos: saneaObjetivos({}), dias: {}, mediciones: [], plan: null, planVersion: null });
 
 function cargar() {
   try {
@@ -437,6 +485,61 @@ function pesosOrdenados() {
   return [...porFecha.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([k, valor]) => ({ k, valor }));
 }
 
+function tallaActual() {
+  const m = [...datos.mediciones].reverse().find((x) => x.talla != null);
+  return m ? m.talla : null;
+}
+
+function fmtMetrica(k, v, conUnidad = true) {
+  const d = METRICAS[k];
+  const n = (d.dec === 2 ? nf2f : d.dec === 1 ? nf1 : nf0).format(v);
+  return conUnidad && d.unidad ? `${n} ${d.unidad}` : n;
+}
+
+function serieMetrica(k) {
+  if (k === 'peso') return pesosOrdenados();
+  if (k === 'imc') {
+    const t = tallaActual();
+    if (t) return pesosOrdenados().map((p) => ({ k: p.k, valor: p.valor / (t / 100) ** 2 }));
+    return datos.mediciones.filter((m) => m.imc != null).map((m) => ({ k: m.fecha, valor: m.imc }));
+  }
+  const calculos = {
+    imo: (m) => (m.muscular != null && m.osea ? m.muscular / m.osea : null),
+    adm: (m) => (m.adiposa != null && m.muscular ? m.adiposa / m.muscular : null),
+  };
+  const valor = calculos[k] || ((m) => m[k]);
+  return datos.mediciones.map((m) => ({ k: m.fecha, valor: valor(m) })).filter((p) => p.valor != null);
+}
+
+function estadoMetrica(k) {
+  const serie = serieMetrica(k);
+  if (!serie.length) return null;
+  const inicio = serie[0];
+  const actual = serie[serie.length - 1];
+  const meta = datos.objetivos.metas[k] ?? null;
+  const r = { k, inicio, actual, meta, avance: null, falta: null, cumplida: false, enContra: false };
+  if (meta == null) return r;
+  const total = meta - inicio.valor;
+  r.falta = meta - actual.valor;
+  const escala = 10 ** METRICAS[k].dec;
+  if (Math.round(Math.abs(r.falta) * escala) === 0 || (total !== 0 && Math.sign(r.falta) !== Math.sign(total))) r.cumplida = true;
+  if (r.cumplida) r.avance = 1;
+  else if (total === 0) r.avance = 0;
+  else {
+    const crudo = (actual.valor - inicio.valor) / total;
+    r.enContra = crudo < 0;
+    r.avance = Math.max(0, Math.min(1, crudo));
+  }
+  return r;
+}
+
+function textoFalta(e) {
+  if (e.meta == null) return 'Sin meta';
+  if (e.cumplida) return 'Meta cumplida';
+  const falta = fmtMetrica(e.k, Math.abs(e.falta));
+  return e.enContra ? `Faltan ${falta}, más que al arrancar` : `Faltan ${falta}`;
+}
+
 function pesoHasta(f) {
   let ultimo = null;
   for (const p of pesosOrdenados()) {
@@ -493,25 +596,68 @@ function b64aBytes(t) {
   return Uint8Array.from(bin, (c) => c.charCodeAt(0));
 }
 
-async function abrirPlanCifrado(claveTexto) {
+// La clave queda en el teléfono para que el plan se actualice solo cuando se publica uno nuevo.
+const CLAVE_PLAN = 'seguimiento-2027-plan';
+
+async function bajarPlanCifrado() {
   const resp = await fetch('plan.cifrado.json', { cache: 'no-store' });
   if (!resp.ok) throw new Error('sin archivo');
-  const sobre = await resp.json();
-  const clave = await crypto.subtle.importKey('raw', b64aBytes(claveTexto), { name: 'AES-GCM' }, false, ['decrypt']);
-  const plano = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64aBytes(sobre.iv) }, clave, b64aBytes(sobre.datos));
-  return saneaPlan(JSON.parse(new TextDecoder().decode(plano)));
+  return resp.json();
 }
 
-function aplicarPlan(plan) {
+async function descifrarPlan(sobre, claveTexto) {
+  const clave = await crypto.subtle.importKey('raw', b64aBytes(claveTexto), { name: 'AES-GCM' }, false, ['decrypt']);
+  const plano = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64aBytes(sobre.iv) }, clave, b64aBytes(sobre.datos));
+  const plan = saneaPlan(JSON.parse(new TextDecoder().decode(plano)));
+  if (!plan) throw new Error('plan vacío');
+  return plan;
+}
+
+function aplicarPlan(plan, version) {
   datos.plan = plan;
+  datos.planVersion = version || null;
   const o = datos.objetivos;
   for (const [k, v] of Object.entries(plan.objetivos)) if (v != null) o[k] = v;
   if (o.frutasMax < o.frutasMin) o.frutasMax = o.frutasMin;
   if (plan.desde) o.inicioMenu = lunesDe(plan.desde);
-  const fechas = new Set(datos.mediciones.map((m) => m.fecha));
-  for (const m of plan.mediciones) if (!fechas.has(m.fecha)) datos.mediciones.push({ ...m, id: nuevoId() });
+  // Las mediciones de la nutricionista completan las que ya estaban con la misma fecha.
+  for (const m of plan.mediciones) {
+    const previa = datos.mediciones.find((x) => x.fecha === m.fecha);
+    if (!previa) {
+      datos.mediciones.push({ ...m, id: nuevoId() });
+      continue;
+    }
+    for (const k of Object.keys(CAMPOS_MEDICION)) if (m[k] != null) previa[k] = m[k];
+    if (m.nota) previa.nota = m.nota;
+  }
   datos.mediciones.sort((a, b) => a.fecha.localeCompare(b.fecha));
+  Object.assign(o.metas, plan.metas);
+  if (plan.principal) o.principal = plan.principal;
+  // Sin metas propias, arranca con el peso ideal del informe y el IMC que le corresponde.
+  const ref = [...datos.mediciones].reverse().find((m) => m.pesoIdeal != null);
+  const talla = tallaActual();
+  if (ref && o.metas.peso == null) o.metas.peso = ref.pesoIdeal;
+  if (ref && talla && o.metas.imc == null) o.metas.imc = num(ref.pesoIdeal / (talla / 100) ** 2, METRICAS.imc.min, METRICAS.imc.max, 1);
   guardar();
+}
+
+function recordarClave(clave) {
+  try { localStorage.setItem(CLAVE_PLAN, clave); } catch { /* sin lugar: se vuelve a pegar el link */ }
+}
+
+async function actualizarPlan() {
+  let clave = null;
+  try { clave = localStorage.getItem(CLAVE_PLAN); } catch { return; }
+  if (!clave || !/^[A-Za-z0-9_-]{43}$/.test(clave) || navigator.onLine === false) return;
+  try {
+    const sobre = await bajarPlanCifrado();
+    if (sobre.iv === datos.planVersion) return;
+    aplicarPlan(await descifrarPlan(sobre, clave), sobre.iv);
+    render();
+    avisar('Tu plan se actualizó');
+  } catch (e) {
+    console.warn('No se pudo actualizar el plan', e);
+  }
 }
 
 function extraerClave(texto) {
@@ -521,9 +667,9 @@ function extraerClave(texto) {
 }
 
 async function cargarPlanConClave(clave) {
-  const plan = await abrirPlanCifrado(clave);
-  if (!plan) throw new Error('plan vacío');
-  aplicarPlan(plan);
+  const sobre = await bajarPlanCifrado();
+  aplicarPlan(await descifrarPlan(sobre, clave), sobre.iv);
+  recordarClave(clave);
   estado.tab = 'plan';
   estado.semanaMenu = null;
   render({ arriba: true });
@@ -688,6 +834,7 @@ function vistaHoy() {
   return h('div', { class: 'pantalla hoy' },
     cabeceraDia(f),
     tiraSemana(f),
+    tarjetaObjetivo(),
     tarjetaResumen(f, d),
     tarjetaComidas(f, d),
     tarjetaHabitos(f, d),
@@ -747,6 +894,33 @@ function tiraSemana(f) {
         h('span', { class: `semana-num n${m ? m.cuenta : 0}${m ? ' con-datos' : ''}` }, deClave(k).getDate()),
         h('span', { class: `semana-punto${entreno ? ' activo' : ''}` }));
     }));
+}
+
+function tarjetaObjetivo() {
+  const o = datos.objetivos;
+  const e = estadoMetrica(o.principal);
+  if (!e) return null;
+  const def = METRICAS[e.k];
+  const talla = tallaActual();
+  const equivale = e.k === 'imc' && e.meta != null && talla ? `, que son ${nf1.format(e.meta * (talla / 100) ** 2)} kg` : '';
+  const otras = Object.keys(METRICAS).filter((k) => k !== e.k && o.metas[k] != null).map(estadoMetrica).filter(Boolean).slice(0, 2);
+  return h('section', { class: 'tarjeta objetivo', 'aria-label': 'Tu objetivo' },
+    h('div', { class: 'tarjeta-cab' }, h('p', { class: 'etiqueta' }, 'Tu objetivo'), h('span', { class: 'tarjeta-sub' }, def.nombre)),
+    h('div', { class: 'heroe' },
+      h('span', { class: 'heroe-num' }, fmtMetrica(e.k, e.actual.valor, false)),
+      h('span', { class: 'heroe-de' }, e.meta != null ? `meta de ${fmtMetrica(e.k, e.meta)}${equivale}` : (def.unidad || 'hoy'))),
+    e.meta != null
+      ? [
+        medidor(e.avance, 1, `Avance hacia la meta de ${def.nombre}`),
+        h('div', { class: 'escala' },
+          h('span', null, `Arrancaste en ${fmtMetrica(e.k, e.inicio.valor)} el ${fechaCorta(e.inicio.k)}`),
+          h('span', { class: 'escala-falta' }, textoFalta(e))),
+      ]
+      : h('button', { type: 'button', class: 'boton', onclick: () => hojaMeta(e.k) }, 'Poné tu meta'),
+    otras.length > 0 && h('div', { class: 'mini-medidores' }, otras.map((x) => h('div', { class: 'mini' },
+      h('div', { class: 'mini-cab' }, h('span', { class: 'etiqueta' }, METRICAS[x.k].nombre), h('span', { class: 'mini-valor' }, fmtMetrica(x.k, x.actual.valor, false), h('span', { class: 'mini-de' }, ` → ${fmtMetrica(x.k, x.meta)}`))),
+      medidor(x.avance, 1, `Avance hacia la meta de ${METRICAS[x.k].nombre}`)))),
+    h('button', { type: 'button', class: 'enlace', onclick: () => irA('progreso') }, 'Ver tus datos y tus metas'));
 }
 
 function tarjetaResumen(f, d) {
@@ -1089,7 +1263,6 @@ function vistaPlan() {
       h('p', { class: 'sobre' }, 'Nutrición'),
       h('h1', { class: 'titulo' }, 'Plan'),
       h('p', { class: 'bajada' }, [plan.profesional, plan.desde && `plan del ${fechaConAnio(plan.desde)}`].filter(Boolean).join(', ')))),
-    tarjetaMediciones(),
     h('section', { class: 'tarjeta', 'aria-label': 'Horarios' },
       h('h2', { class: 'tarjeta-titulo' }, 'Horarios'),
       h('div', { class: 'horarios' }, MOMENTOS.map(([m, nombre]) => h('div', { class: 'horario' },
@@ -1375,9 +1548,12 @@ function vistaProgreso() {
 
   return h('div', { class: 'pantalla progreso' },
     h('header', { class: 'cabecera' }, h('div', { class: 'cabecera-texto' }, h('p', { class: 'sobre' }, `${fechaCorta(rango.desde)} al ${fechaCorta(rango.hasta)}`), h('h1', { class: 'titulo' }, 'Progreso'))),
+    tarjetaObjetivos(),
+    tarjetaMediciones(),
+    h('h2', { class: 'subtitulo' }, 'Hábitos y entreno'),
     segmentado(RANGOS, estado.rango, (k) => { estado.rango = k; render(); }, 'Período'),
     tarjetaGrafico('Peso', pesos.length ? `${nf1.format(pesos[pesos.length - 1].valor)} kg en el último pesaje` : null,
-      pesos.length ? graficoLinea(pesos, rango, ancho, o.pesoMeta) : null,
+      pesos.length ? graficoLinea(pesos, rango, ancho, o.metas.peso) : null,
       pesos.map((p) => [fechaConDia(p.k), `${nf1.format(p.valor)} kg`])),
     tarjetaGrafico(`Comidas en plan ${unidad}`, comidasTot ? `${Math.round((comidasEn / comidasTot) * 100)} % de las ${comidasTot} comidas registradas` : null,
       comidasTot ? graficoColumnas(plan, ancho, null, { tope: 100, sufijo: ' %' }) : null,
@@ -1390,8 +1566,7 @@ function vistaProgreso() {
       entreno.filter((x) => x.valor).map((x) => [x.etiqueta, conTexto(x)])),
     tarjetaGrafico('Horas por deporte', nDeportes ? `${nDeportes} ${nDeportes === 1 ? 'deporte' : 'deportes'}` : null,
       nDeportes ? graficoBarras(deportes) : null,
-      Object.entries(deportes).sort((a, b) => b[1] - a[1]).map(([k, m]) => [DEPORTES[k].nombre, `${nf1.format(m / 60)} h`])),
-    tarjetaMediciones());
+      Object.entries(deportes).sort((a, b) => b[1] - a[1]).map(([k, m]) => [DEPORTES[k].nombre, `${nf1.format(m / 60)} h`])));
 }
 
 function tarjetaGrafico(titulo, sub, grafico, filas) {
@@ -1585,13 +1760,91 @@ function valorMedicion(m, k) {
   return valor;
 }
 
+function tarjetaObjetivos() {
+  const o = datos.objetivos;
+  const estados = Object.keys(METRICAS).map(estadoMetrica).filter(Boolean);
+  if (!estados.length) return null;
+  const conMeta = estados.filter((e) => e.meta != null).sort((a, b) => (b.k === o.principal) - (a.k === o.principal));
+  const sinMeta = estados.filter((e) => e.meta == null);
+  return h('section', { class: 'tarjeta', 'aria-label': 'Tus metas' },
+    h('div', { class: 'tarjeta-cab' }, h('h2', { class: 'tarjeta-titulo' }, 'Tus metas'), h('span', { class: 'tarjeta-sub' }, 'Tocá una para cambiarla')),
+    conMeta.length
+      ? h('div', { class: 'objetivos' }, conMeta.map((e) => h('button', { type: 'button', class: 'fila-objetivo', onclick: () => hojaMeta(e.k) },
+        h('span', { class: 'mini-cab' },
+          h('span', { class: 'fila-titulo' }, METRICAS[e.k].nombre, e.k === o.principal && h('span', { class: 'chip-principal' }, 'Principal')),
+          h('span', { class: 'mini-valor' }, fmtMetrica(e.k, e.actual.valor, false), h('span', { class: 'mini-de' }, ` → ${fmtMetrica(e.k, e.meta)}`))),
+        medidor(e.avance, 1, `Avance hacia la meta de ${METRICAS[e.k].nombre}`),
+        h('span', { class: 'escala' },
+          h('span', null, `Desde ${fmtMetrica(e.k, e.inicio.valor)} el ${fechaCorta(e.inicio.k)}`),
+          h('span', { class: 'escala-falta' }, textoFalta(e))))))
+      : h('p', { class: 'vacio' }, 'Todavía no pusiste ninguna meta.'),
+    sinMeta.length > 0 && [
+      h('p', { class: 'etiqueta separador' }, 'Sin meta todavía'),
+      h('div', { class: 'sin-meta' }, sinMeta.map((e) => h('button', { type: 'button', class: 'fila-sin-meta', onclick: () => hojaMeta(e.k) },
+        h('span', { class: 'fila-texto' },
+          h('span', { class: 'fila-titulo' }, METRICAS[e.k].nombre, e.k === o.principal && h('span', { class: 'chip-principal' }, 'Principal')),
+          h('span', { class: 'fila-sub' }, `Hoy ${fmtMetrica(e.k, e.actual.valor)}`)),
+        h('span', { class: 'chip' }, 'Poner meta')))),
+    ]);
+}
+
+function hojaMeta(k) {
+  const def = METRICAS[k];
+  const e = estadoMetrica(k);
+  const o = datos.objetivos;
+  const talla = tallaActual();
+  let texto = o.metas[k] != null ? fmtMetrica(k, o.metas[k], false) : '';
+  const error = h('p', { class: 'error', role: 'alert' });
+  const equivalencia = h('p', { class: 'fila-sub' });
+  const pintarEquivalencia = () => {
+    if (k !== 'imc' || !talla) return;
+    const v = leerDecimal(texto);
+    equivalencia.textContent = v ? `Con tu talla, un IMC de ${nf1.format(v)} son ${nf1.format(v * (talla / 100) ** 2)} kg.` : '';
+  };
+  pintarEquivalencia();
+  const guardarMeta = (principal) => {
+    const v = leerDecimal(texto);
+    if (v == null && !principal) { error.textContent = 'Escribí la meta en números.'; return; }
+    if (v != null) o.metas[k] = num(v, def.min, def.max, def.dec);
+    if (principal) o.principal = k;
+    guardar();
+    cerrarHoja();
+    render();
+    avisar(principal ? `${def.nombre} es tu objetivo principal` : 'Meta guardada');
+  };
+  abrirHoja(def.nombre, h('div', { class: 'hoja-contenido formulario' },
+    e && h('p', { class: 'texto' }, `Hoy ${fmtMetrica(k, e.actual.valor)}. Arrancaste en ${fmtMetrica(k, e.inicio.valor)} el ${fechaCorta(e.inicio.k)}.`),
+    def.detalle && h('p', { class: 'fila-sub' }, `Se mide como ${def.detalle.toLowerCase()}.`),
+    campo('Meta', h('input', {
+      type: 'text', inputmode: 'decimal', class: 'campo-input', autocomplete: 'off', value: texto,
+      oninput: (ev) => { texto = ev.target.value; error.textContent = ''; pintarEquivalencia(); },
+    }), def.unidad),
+    equivalencia,
+    error,
+    h('button', { type: 'button', class: 'boton boton-principal', onclick: () => guardarMeta(false) }, 'Guardar la meta'),
+    o.principal !== k && h('button', { type: 'button', class: 'boton', onclick: () => guardarMeta(true) }, 'Que sea mi objetivo principal'),
+    o.metas[k] != null && h('button', {
+      type: 'button',
+      class: 'boton boton-peligro',
+      onclick: () => {
+        delete o.metas[k];
+        guardar();
+        cerrarHoja();
+        render();
+        avisar('Quitaste la meta');
+      },
+    }, 'Quitar la meta')), 'Meta');
+}
+
 function tarjetaMediciones() {
   const lista = datos.mediciones;
   const ultima = lista[lista.length - 1];
   const anterior = lista[lista.length - 2];
-  // La talla y los índices de la nutricionista no se repiten en cada medición: vale el último que haya.
+  // La talla y los datos de la nutricionista no se repiten en cada medición: vale el último que haya.
   const ultimaCon = (k) => [...lista].reverse().find((m) => m[k] != null);
+  const talla = tallaActual();
   const principales = ['peso', 'talla', 'cintura', 'cadera', 'pliegues', 'muscular', 'adiposa', 'osea'];
+
   const medidas = principales.map((k) => {
     const fuente = k === 'talla' ? ultimaCon(k) : ultima;
     if (!fuente || fuente[k] == null) return null;
@@ -1602,23 +1855,55 @@ function tarjetaMediciones() {
       ['muscular', 'adiposa', 'osea'].includes(k) && fuente.peso && h('p', { class: 'medida-dif' }, `${nf1.format((fuente[k] / fuente.peso) * 100)} % del peso`),
       dif != null && h('p', { class: 'medida-dif' }, `${conSigno(dif)} ${CAMPOS_MEDICION[k].unidad} desde la anterior`));
   });
-  const imc = ultimaCon('imc');
+
+  const INDICES = [
+    ['IMC', 1, (m) => (m.peso != null && talla ? m.peso / (talla / 100) ** 2 : m.imc)],
+    ['Músculo/óseo', 2, (m) => (m.muscular != null && m.osea ? m.muscular / m.osea : null)],
+    ['Adiposo/muscular', 2, (m) => (m.adiposa != null && m.muscular ? m.adiposa / m.muscular : null)],
+    ['Cintura/cadera', 2, (m) => (m.cintura != null && m.cadera ? m.cintura / m.cadera : null)],
+  ];
+  const indices = ultima ? INDICES.map(([nombre, dec, f]) => {
+    const v = f(ultima);
+    if (v == null) return null;
+    const previo = anterior ? f(anterior) : null;
+    const formato = dec === 2 ? nf2f : nf1;
+    return h('div', { class: 'medida' },
+      h('p', { class: 'etiqueta' }, nombre),
+      h('p', { class: 'medida-valor' }, formato.format(v)),
+      previo != null && h('p', { class: 'medida-dif' }, `${conSigno(v - previo, dec)} desde la anterior`));
+  }).filter(Boolean) : [];
+
+  const grupo = (g, titulo) => {
+    const filas = Object.entries(CAMPOS_MEDICION).filter(([k, c]) => c.grupo === g && !principales.includes(k) && ultima[k] != null);
+    if (!filas.length) return null;
+    return h('details', { class: 'tabla-detalle' },
+      h('summary', null, titulo),
+      h('dl', { class: 'lista-medidas' }, filas.map(([k, c]) => {
+        const dif = anterior && anterior[k] != null ? ultima[k] - anterior[k] : null;
+        return [h('dt', null, c.nombre), h('dd', null, valorMedicion(ultima, k), dif != null && h('span', { class: 'medida-dif' }, `  ${conSigno(dif)}`))];
+      })));
+  };
+
   const basal = ultimaCon('basal');
   const ideal = ultimaCon('pesoIdeal');
-  const indices = [
-    imc && `IMC de ${nf1.format(imc.imc)}.`,
+  const nota = [
     basal && `Metabolismo basal de ${nf0.format(basal.basal)} kcal.`,
     ideal && `Peso ideal según la OMS: ${nf1.format(ideal.pesoIdeal)} kg${ideal.pesoIdealMin != null && ideal.pesoIdealMax != null ? `, con un rango de ${nf1.format(ideal.pesoIdealMin)} a ${nf1.format(ideal.pesoIdealMax)}` : ''}.`,
   ].filter(Boolean);
-  return h('section', { class: 'tarjeta', 'aria-label': 'Mediciones' },
+
+  return h('section', { class: 'tarjeta', 'aria-label': 'Tus datos' },
     h('div', { class: 'tarjeta-cab' },
-      h('h2', { class: 'tarjeta-titulo' }, 'Mediciones'),
+      h('h2', { class: 'tarjeta-titulo' }, 'Tus datos'),
       ultima && h('span', { class: 'tarjeta-sub' }, `${lista.length} ${lista.length === 1 ? 'medición' : 'mediciones'}`)),
     ultima
       ? [
-        h('p', { class: 'fila-sub' }, [`Última, el ${fechaConAnio(ultima.fecha)}`, ultima.nota].filter(Boolean).join('. ')),
+        h('p', { class: 'fila-sub' }, [`Última medición, el ${fechaConAnio(ultima.fecha)}`, ultima.nota].filter(Boolean).join('. ')),
         h('div', { class: 'medidas' }, medidas),
-        indices.length > 0 && h('p', { class: 'nota-plan' }, indices.join(' ')),
+        indices.length > 0 && [h('p', { class: 'etiqueta separador' }, 'Índices'), h('div', { class: 'medidas' }, indices)],
+        grupo('perimetros', 'Perímetros'),
+        grupo('pliegues', 'Pliegues uno por uno'),
+        grupo('masas', 'Masa residual y de la piel'),
+        nota.length > 0 && h('p', { class: 'nota-plan' }, nota.join(' ')),
         lista.length > 1 && tablaMediciones(lista, principales),
       ]
       : h('p', { class: 'vacio' }, 'Cuando te midan, cargá los números acá para ver cómo cambian.'),
@@ -1679,12 +1964,10 @@ function vistaAjustes() {
     class: 'campo-input',
     autocomplete: 'off',
     value: o[clave] == null ? '' : (dec ? nf1.format(o[clave]) : String(o[clave])),
-    placeholder: clave === 'pesoMeta' ? 'Opcional' : '',
     onchange: (e) => {
       const crudo = dec ? leerDecimal(e.target.value) : leerEntero(e.target.value);
       if (crudo == null) {
-        if (clave === 'pesoMeta') cambiarObjetivo(clave, null);
-        else render();
+        render();
         return;
       }
       cambiarObjetivo(clave, num(crudo, min, max, dec));
@@ -1722,8 +2005,8 @@ function vistaAjustes() {
     h('section', { class: 'tarjeta formulario', 'aria-label': 'Cuerpo' },
       h('h2', { class: 'tarjeta-titulo' }, 'Cuerpo'),
       h('div', { class: 'dos-columnas' },
-        numerico('sueno', 'Sueño por noche', 'h', 4, 12, 1, 'decimal'),
-        numerico('pesoMeta', 'Peso objetivo', 'kg', 30, 250, 1, 'decimal'))),
+        numerico('sueno', 'Sueño por noche', 'h', 4, 12, 1, 'decimal')),
+      h('p', { class: 'fila-sub' }, 'Las metas de peso, índices y medidas se cambian en Progreso.')),
     h('section', { class: 'tarjeta formulario', 'aria-label': 'Plan' },
       h('h2', { class: 'tarjeta-titulo' }, 'Plan'),
       datos.plan
@@ -1794,6 +2077,7 @@ async function importar(e) {
 function borrarTodo() {
   if (!window.confirm('Se borran todos los días, las mediciones, las metas y el plan de este teléfono. No se puede deshacer. ¿Seguir?')) return;
   datos = datosVacios();
+  try { localStorage.removeItem(CLAVE_PLAN); } catch { /* nada que borrar */ }
   guardar();
   render();
   avisar('Borraste todo');
@@ -1839,7 +2123,8 @@ window.addEventListener('storage', (e) => {
 window.addEventListener('hashchange', revisarLinkDelPlan);
 
 render();
-revisarLinkDelPlan();
+if (location.hash.includes('plan=')) revisarLinkDelPlan();
+else actualizarPlan();
 
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

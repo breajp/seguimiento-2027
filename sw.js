@@ -1,6 +1,6 @@
 // Guarda la app para que abra sin conexión. Siempre intenta la red primero,
 // así cada versión nueva llega sola.
-const CACHE = 'seguimiento-2027-v8';
+const CACHE = 'seguimiento-2027-v9';
 const ARCHIVOS = [
   './',
   './index.html',

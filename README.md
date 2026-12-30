@@ -6,7 +6,7 @@ Se publica en GitHub Pages: https://breajp.github.io/seguimiento-2027/
 
 ## Cómo funciona
 
-No se carga nada por día. Una vez por mes se carga la medición: el informe de la nutricionista o el peso y las medidas propias.
+No se registran entrenos, comidas ni agua. El peso se anota cada vez que hay un pesaje, con el botón de Inicio, y una vez por mes se carga la medición: el informe de la nutricionista o las medidas propias.
 
 - **Inicio** arranca con el objetivo principal partido en doce escalones iguales, uno por mes, con la meta del mes y si vas al día. Debajo muestra cada métrica con su valor, la meta del mes y la de diciembre, y si ya se cargó la medición del mes.
 - **Evolución** grafica cada métrica mes a mes: tu línea y, punteada, la del objetivo, que va del arranque a la meta de diciembre. Abajo están los datos de la última medición: índices, perímetros, pliegues y las cinco masas, con la tabla de todas.

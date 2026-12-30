@@ -768,16 +768,57 @@ function vistaInicio() {
   } else if (hoy.startsWith(`${ANIO}-`)) sobre = `Mes ${deClave(hoy).getMonth() + 1} de 12`;
   else sobre = `${ANIO} terminó`;
   return h('div', { class: 'pantalla inicio' },
-    h('header', { class: 'cabecera' }, h('div', { class: 'cabecera-texto' },
-      h('p', { class: 'sobre' }, sobre),
-      h('h1', { class: 'titulo' }, String(ANIO)),
-      h('p', { class: 'bajada' }, mayuscula(fechaLarga(hoy))))),
+    h('header', { class: 'cabecera' },
+      h('div', { class: 'cabecera-texto' },
+        h('p', { class: 'sobre' }, sobre),
+        h('h1', { class: 'titulo' }, String(ANIO)),
+        h('p', { class: 'bajada' }, mayuscula(fechaLarga(hoy)))),
+      h('div', { class: 'cabecera-botones' },
+        h('button', { type: 'button', class: 'boton boton-chico boton-principal', onclick: hojaPeso }, icono('mas'), 'Anotar peso'))),
     tarjetaObjetivo(),
     tarjetaMetricas(),
     tarjetaMedicionMes());
 }
 
-// Se carga una vez por mes: el informe de la nutricionista o el peso y las medidas propias.
+// El peso se anota cada vez que se pesa, sin esperar a la medición del mes. Va al día de la fecha.
+function hojaPeso() {
+  const v = { fecha: hoyClave(), texto: '' };
+  const pesos = pesosOrdenados();
+  const ultimo = pesos[pesos.length - 1];
+  const error = h('p', { class: 'error', role: 'alert' });
+  const guardarPeso = () => {
+    const peso = num(leerDecimal(v.texto), 30, 250, 1);
+    if (!esFecha(v.fecha) || peso == null) { error.textContent = 'Escribí el peso en kilos, por ejemplo 78,4.'; return; }
+    const previo = datos.dias[v.fecha] ? datos.dias[v.fecha].peso : null;
+    if (!datos.dias[v.fecha]) datos.dias[v.fecha] = nuevoDia();
+    datos.dias[v.fecha].peso = peso;
+    guardar();
+    cerrarHoja();
+    render();
+    avisar(`Anotaste ${nf1.format(peso)} kg`, () => {
+      const d = datos.dias[v.fecha];
+      if (!d) return;
+      d.peso = previo;
+      if (diaVacio(d)) delete datos.dias[v.fecha];
+      guardar();
+      render();
+    });
+  };
+  const input = h('input', {
+    type: 'text', inputmode: 'decimal', class: 'campo-input', autocomplete: 'off', placeholder: ultimo ? nf1.format(ultimo.valor) : '',
+    oninput: (e) => { v.texto = e.target.value; error.textContent = ''; },
+    onkeydown: (e) => { if (e.key === 'Enter') guardarPeso(); },
+  });
+  abrirHoja('Anotar peso', h('div', { class: 'hoja-contenido formulario' },
+    ultimo && h('p', { class: 'texto' }, `El último fue ${nf1.format(ultimo.valor)} kg, el ${fechaCorta(ultimo.k)}.`),
+    campo('Peso', input, 'kg'),
+    campo('Fecha', h('input', { type: 'date', class: 'campo-input', value: v.fecha, max: hoyClave(), onchange: (e) => { v.fecha = e.target.value; } })),
+    error,
+    h('button', { type: 'button', class: 'boton boton-principal', onclick: guardarPeso }, 'Guardar')), 'Pesaje');
+  input.focus();
+}
+
+// Se carga una vez por mes: el informe de la nutricionista o las medidas propias.
 function tarjetaMedicionMes() {
   const hoy = hoyClave();
   const delMes = [...datos.mediciones].reverse().find((m) => m.fecha.startsWith(hoy.slice(0, 7)));

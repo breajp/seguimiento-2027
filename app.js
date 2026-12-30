@@ -526,13 +526,30 @@ function serieMetrica(k) {
   return datos.mediciones.map((m) => ({ k: m.fecha, valor: valor(m) })).filter((p) => p.valor != null);
 }
 
-// La masa muscular sigue la meta del índice músculo/óseo mientras no tenga una propia.
+// Las metas que no se pusieron a mano salen de las otras. El hueso, la piel y la masa
+// residual quedan como en la última medición, así que la grasa es lo que sobra del peso.
 function metaDe(k) {
   const metas = datos.objetivos.metas;
   if (metas[k] != null) return { valor: metas[k], derivada: false };
+  const ultimaCon = (...campos) => [...datos.mediciones].reverse().find((x) => campos.every((c) => x[c] != null));
+  const derivada = (valor, origen) => (valor > METRICAS[k].min && valor < METRICAS[k].max ? { valor, derivada: true, origen } : null);
   if (k === 'muscular' && metas.imo != null) {
-    const m = [...datos.mediciones].reverse().find((x) => x.osea != null);
-    if (m) return { valor: metas.imo * m.osea, derivada: true };
+    const m = ultimaCon('osea');
+    if (m) return derivada(metas.imo * m.osea, 'tu meta de índice músculo/óseo');
+  }
+  if (k === 'adiposa' && metas.peso != null) {
+    const musculo = metaDe('muscular');
+    const m = ultimaCon('osea', 'residual', 'piel');
+    if (musculo && m) return derivada(metas.peso - musculo.valor - m.osea - m.residual - m.piel, 'tus metas de peso y de músculo');
+  }
+  if (k === 'adm') {
+    const grasa = metaDe('adiposa');
+    const musculo = metaDe('muscular');
+    if (grasa && musculo) return derivada(grasa.valor / musculo.valor, 'tus metas de grasa y de músculo');
+  }
+  if (k === 'imc' && metas.peso != null) {
+    const talla = tallaActual();
+    if (talla) return derivada(metas.peso / (talla / 100) ** 2, 'tu meta de peso y tu talla');
   }
   return null;
 }
@@ -544,7 +561,7 @@ function estadoMetrica(k) {
   const actual = serie[serie.length - 1];
   const md = metaDe(k);
   const meta = md ? md.valor : null;
-  const r = { k, inicio, actual, meta, derivada: md ? md.derivada : false, avance: null, falta: null, cumplida: false, enContra: false };
+  const r = { k, inicio, actual, meta, derivada: md ? md.derivada : false, origen: md ? md.origen : null, avance: null, falta: null, cumplida: false, enContra: false };
   if (meta == null) return r;
   const total = meta - inicio.valor;
   r.falta = meta - actual.valor;
@@ -1902,7 +1919,7 @@ function hojaMeta(k) {
     def.detalle && h('p', { class: 'fila-sub' }, `Se mide como ${def.detalle.toLowerCase()}.`),
     esc && [
       h('p', { class: 'etiqueta separador' }, 'Mes a mes'),
-      e.derivada && h('p', { class: 'fila-sub' }, `La meta de ${fmtMetrica(k, e.meta)} sale de tu meta de índice músculo/óseo.`),
+      e.derivada && h('p', { class: 'fila-sub' }, `La meta de ${fmtMetrica(k, e.meta)} sale de ${e.origen}.`),
       h('dl', { class: 'lista-medidas mes-a-mes' }, esc.metas.map((v, i) => [
         h('dt', { class: i === esc.mes ? 'actual' : '' }, mayuscula(MESES[i])),
         h('dd', { class: i < esc.logrados ? 'logrado' : '' }, fmtMetrica(k, v), i < esc.logrados && h('span', { class: 'medida-dif' }, '  Cumplida')),

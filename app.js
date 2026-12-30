@@ -590,6 +590,10 @@ function aplicarPlan(plan, version) {
   guardar();
 }
 
+function hayClave() {
+  try { return /^[A-Za-z0-9_-]{43}$/.test(localStorage.getItem(CLAVE_PLAN) || ''); } catch { return false; }
+}
+
 function recordarClave(clave) {
   try { localStorage.setItem(CLAVE_PLAN, clave); } catch { /* sin lugar: se vuelve a pegar el link */ }
 }
@@ -778,9 +782,19 @@ function vistaInicio() {
         h('p', { class: 'bajada' }, mayuscula(fechaLarga(hoy)))),
       h('div', { class: 'cabecera-botones' },
         h('button', { type: 'button', class: 'boton boton-chico boton-principal', onclick: hojaPeso }, icono('mas'), 'Anotar peso'))),
+    !hayClave() && tarjetaSinClave(),
     tarjetaObjetivo(),
     tarjetaMetricas(),
     tarjetaMedicionMes());
+}
+
+// Sin la clave guardada el plan no se actualiza solo. Pasa en la app instalada, que no ve lo que guardó Safari,
+// y en los teléfonos que abrieron el link antes de que la app guardara la clave.
+function tarjetaSinClave() {
+  return h('section', { class: 'tarjeta formulario aviso-clave', 'aria-label': 'Abrí tu plan' },
+    h('h2', { class: 'tarjeta-titulo' }, datos.plan ? 'Tus metas no se actualizan solas acá' : 'Falta abrir tu plan acá'),
+    h('p', { class: 'texto' }, 'Pegá tu link personal una vez. Así se cargan tus metas y tus mediciones, y después se actualizan solas.'),
+    formularioLink('Abrir el plan'));
 }
 
 // El peso se anota cada vez que se pesa, sin esperar a la medición del mes. Va al día de la fecha.
@@ -1394,6 +1408,9 @@ document.addEventListener('visibilitychange', () => {
     diaAbierto = hoyClave();
     render();
   }
+  // El iPhone deja la app abierta en segundo plano por horas: al volver se buscan el plan y la versión nuevos.
+  actualizarPlan();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistration().then((r) => r && r.update()).catch(() => {});
 });
 
 window.addEventListener('storage', (e) => {
@@ -1410,5 +1427,13 @@ else actualizarPlan();
 
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  // Cuando llega una versión nueva de la app, se recarga una vez. La primera instalación no recarga.
+  const habiaVersion = Boolean(navigator.serviceWorker.controller);
+  let recargando = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!habiaVersion || recargando) return;
+    recargando = true;
+    location.reload();
+  });
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }

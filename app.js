@@ -63,6 +63,14 @@ const INTENSIDADES = {
 const CAMPOS_MEDICION = {
   peso: { nombre: 'Peso', unidad: 'kg', min: 30, max: 250, dec: 1, formulario: true },
   talla: { nombre: 'Talla', unidad: 'cm', min: 100, max: 230, dec: 1 },
+  tallaSentado: { nombre: 'Talla sentado', unidad: 'cm', min: 50, max: 130, dec: 1, grupo: 'diametros' },
+  dBiacromial: { nombre: 'Biacromial', unidad: 'cm', min: 20, max: 60, dec: 1, grupo: 'diametros' },
+  dToraxT: { nombre: 'Tórax transverso', unidad: 'cm', min: 15, max: 50, dec: 1, grupo: 'diametros' },
+  dToraxAP: { nombre: 'Tórax anteroposterior', unidad: 'cm', min: 10, max: 40, dec: 1, grupo: 'diametros' },
+  dBiiliocrestideo: { nombre: 'Bi-iliocrestídeo', unidad: 'cm', min: 15, max: 50, dec: 1, grupo: 'diametros' },
+  dHumeral: { nombre: 'Humeral', unidad: 'cm', min: 4, max: 12, dec: 1, grupo: 'diametros' },
+  dFemoral: { nombre: 'Femoral', unidad: 'cm', min: 6, max: 15, dec: 1, grupo: 'diametros' },
+  cabeza: { nombre: 'Cabeza', unidad: 'cm', min: 40, max: 70, dec: 1, grupo: 'perimetros' },
   cintura: { nombre: 'Cintura', unidad: 'cm', min: 40, max: 200, dec: 1, formulario: true, grupo: 'perimetros' },
   cadera: { nombre: 'Cadera', unidad: 'cm', min: 40, max: 200, dec: 1, formulario: true, grupo: 'perimetros' },
   brazoFlex: { nombre: 'Brazo flexionado en tensión', unidad: 'cm', min: 10, max: 80, dec: 1, formulario: true, grupo: 'perimetros' },
@@ -129,6 +137,7 @@ const ICONOS = {
 const NS = 'http://www.w3.org/2000/svg';
 const nf0 = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 0 });
 const nf1 = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 1 });
+const nf1f = new Intl.NumberFormat('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const nf2f = new Intl.NumberFormat('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 function h(tag, props, ...hijos) {
@@ -799,6 +808,7 @@ function vistaInicio() {
     !hayClave() && tarjetaSinClave(),
     tarjetaObjetivo(),
     tarjetaMetricas(),
+    tarjetaSomatotipo(),
     tarjetaMedicionMes());
 }
 
@@ -1047,6 +1057,93 @@ function vistaEvolucion() {
       ? estados.map((e) => tarjetaEvolucion(e, ancho))
       : h('p', { class: 'vacio' }, 'Cuando cargues una medición, acá vas a ver cómo cambia cada mes.'),
     tarjetaMediciones());
+}
+
+// ---------------------------------------------------------------------------
+// Somatotipo de Heath y Carter, el mismo cálculo del informe de la nutricionista
+// ---------------------------------------------------------------------------
+
+// Sale de los pliegues, los perímetros y los diámetros de cada medición. La talla y los
+// diámetros de los huesos valen los últimos que haya, porque no cambian.
+function somatotipos() {
+  const lista = datos.mediciones;
+  const ultimoAntes = (i, k) => { for (let j = i; j >= 0; j--) if (lista[j][k] != null) return lista[j][k]; return null; };
+  return lista.map((m, i) => {
+    const t = ultimoAntes(i, 'talla');
+    const hum = ultimoAntes(i, 'dHumeral');
+    const fem = ultimoAntes(i, 'dFemoral');
+    const faltan = [m.pTriceps, m.pSubescapular, m.pSupraespinal, m.pPantorrilla, m.brazoFlex, m.pantorrilla, m.peso, t, hum, fem].some((v) => v == null);
+    if (faltan) return null;
+    const x = ((m.pTriceps + m.pSubescapular + m.pSupraespinal) * 170.18) / t;
+    const endo = -0.7182 + 0.1451 * x - 0.00068 * x ** 2 + 0.0000014 * x ** 3;
+    const meso = 0.858 * hum + 0.601 * fem + 0.188 * (m.brazoFlex - m.pTriceps / 10) + 0.161 * (m.pantorrilla - m.pPantorrilla / 10) - 0.131 * t + 4.5;
+    const icp = t / m.peso ** (1 / 3);
+    const ecto = icp >= 40.75 ? 0.732 * icp - 28.58 : icp > 38.25 ? 0.463 * icp - 17.63 : 0.1;
+    const r = (v) => Math.max(0.1, Math.round(v * 10) / 10);
+    return { fecha: m.fecha, endo: r(endo), meso: r(meso), ecto: r(ecto), x: ecto - endo, y: 2 * meso - endo - ecto };
+  }).filter(Boolean);
+}
+
+// Las trece categorías de Carter, con los valores redondeados como en el informe.
+function categoriaSomatotipo(st) {
+  const NOMBRE = { endo: 'endomorfo', meso: 'mesomorfo', ecto: 'ectomorfo' };
+  const ADJETIVO = { endo: 'endomórfico', meso: 'mesomórfico', ecto: 'ectomórfico' };
+  const [a, b, c] = ['endo', 'meso', 'ecto'].map((k) => [k, st[k]]).sort((p, q) => q[1] - p[1]);
+  const cerca = (u, v) => Math.abs(u - v) <= 0.5 + 1e-9;
+  if (a[1] - c[1] <= 1 + 1e-9) return 'Central';
+  if (cerca(a[1], b[1])) return mayuscula(`${a[0]}-${NOMBRE[b[0]]}`);
+  if (cerca(b[1], c[1])) return mayuscula(`${NOMBRE[a[0]]} balanceado`);
+  return mayuscula(`${NOMBRE[a[0]]} ${ADJETIVO[b[0]]}`);
+}
+
+function somatocarta(lista, ancho) {
+  // Los polos son 7-1-1, 1-7-1 y 1-1-7. El eje Y va comprimido por raíz de 3 para que el triángulo sea equilátero.
+  const k = Math.min(22, (ancho - 8) / 15.3);
+  const raiz3 = Math.sqrt(3);
+  const margenArriba = 24;
+  const cx = ancho / 2;
+  const cy = margenArriba + (12 * k) / raiz3;
+  const p = (x, y) => [cx + x * k, cy - (y * k) / raiz3];
+  const [mx, my] = p(0, 12);
+  const [ex, ey] = p(-6, -6);
+  const [cxx, cyy] = p(6, -6);
+  const radio = 12 * k;
+  const fondo = cy + (6 * k) / raiz3 + radio * (1 - Math.cos(Math.PI / 6));
+  const alto = fondo + 26;
+  const f = (n) => n.toFixed(1);
+  const contorno = `M${f(mx)} ${f(my)} A${f(radio)} ${f(radio)} 0 0 0 ${f(ex)} ${f(ey)} A${f(radio)} ${f(radio)} 0 0 0 ${f(cxx)} ${f(cyy)} A${f(radio)} ${f(radio)} 0 0 0 ${f(mx)} ${f(my)} Z`;
+  // Cada eje sale de un polo, pasa por el centro y toca el lado de enfrente.
+  const eje = (vx, vy) => s('line', { class: 'soma-eje', x1: f(vx), y1: f(vy), x2: f(vx + (cx - vx) * raiz3), y2: f(vy + (cy - vy) * raiz3) });
+  const puntos = lista.map((st) => p(st.x, st.y));
+  const actual = puntos[puntos.length - 1];
+  return s('svg', { class: 'somatocarta', viewBox: `0 0 ${f(ancho)} ${f(alto)}`, width: f(ancho), height: f(alto), role: 'img',
+    'aria-label': `Somatocarta. Tu punto está en X ${nf2f.format(lista[lista.length - 1].x)} e Y ${nf2f.format(lista[lista.length - 1].y)}.` },
+    s('path', { class: 'soma-contorno', d: contorno }),
+    eje(mx, my), eje(ex, ey), eje(cxx, cyy),
+    s('text', { class: 'soma-polo', x: f(mx), y: f(my - 10), 'text-anchor': 'middle' }, 'Mesomorfo'),
+    s('text', { class: 'soma-polo', x: f(ex - 4), y: f(fondo + 18), 'text-anchor': 'start' }, 'Endomorfo'),
+    s('text', { class: 'soma-polo', x: f(cxx + 4), y: f(fondo + 18), 'text-anchor': 'end' }, 'Ectomorfo'),
+    puntos.length > 1 && s('polyline', { class: 'soma-recorrido', points: puntos.map(([x, y]) => `${f(x)},${f(y)}`).join(' ') }),
+    puntos.slice(0, -1).map(([x, y]) => s('circle', { class: 'soma-previo', cx: f(x), cy: f(y), r: 4 })),
+    s('circle', { class: 'soma-halo', cx: f(actual[0]), cy: f(actual[1]), r: 11 }),
+    s('circle', { class: 'soma-punto', cx: f(actual[0]), cy: f(actual[1]), r: 6 }));
+}
+
+function tarjetaSomatotipo() {
+  const lista = somatotipos();
+  if (!lista.length) return null;
+  const st = lista[lista.length - 1];
+  const ancho = Math.max(240, Math.min(360, Math.round(vista.clientWidth - 40 - 38)));
+  return h('section', { class: 'tarjeta grafico-tarjeta', 'aria-label': 'Somatotipo' },
+    h('div', { class: 'tarjeta-cab' },
+      h('h2', { class: 'tarjeta-titulo' }, 'Somatotipo'),
+      h('span', { class: 'mini-valor' }, [st.endo, st.meso, st.ecto].map((v) => nf1f.format(v)).join(' · '))),
+    h('p', { class: 'tarjeta-sub' }, `${categoriaSomatotipo(st)}. Con más músculo y menos grasa, el punto sube.`),
+    h('div', { class: 'soma-marco' }, somatocarta(lista, ancho)),
+    h('div', { class: 'macros tres' },
+      [['Endomorfia', st.endo], ['Mesomorfia', st.meso, true], ['Ectomorfia', st.ecto]].map(([nombre, v, fuerte]) =>
+        h('div', { class: `macro${fuerte ? ' fuerte' : ''}` }, h('span', { class: 'macro-valor' }, nf1f.format(v)), h('span', { class: 'macro-nombre' }, nombre)))),
+    h('p', { class: 'nota-macros' }, 'La endomorfia mide la grasa relativa, la mesomorfia el músculo y el hueso, y la ectomorfia qué tan longilíneo sos. Heath y Carter, como en el informe.'));
 }
 
 // Un punto por mes con la última medición de ese mes. El arranque va en la columna cero.
@@ -1307,6 +1404,7 @@ function tarjetaMediciones() {
         h('div', { class: 'medidas' }, medidas),
         indices.length > 0 && [h('p', { class: 'etiqueta separador' }, 'Índices'), h('div', { class: 'medidas' }, indices)],
         grupo('perimetros', 'Perímetros'),
+        grupo('diametros', 'Diámetros y talla sentado'),
         grupo('pliegues', 'Pliegues uno por uno'),
         grupo('masas', 'Masa residual y de la piel'),
         nota.length > 0 && h('p', { class: 'nota-plan' }, nota.join(' ')),

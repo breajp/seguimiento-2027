@@ -7,7 +7,7 @@ Se publica en GitHub Pages: https://breajp.github.io/seguimiento-2027/
 ## Cómo funciona
 
 - **Hoy** muestra el menú del día según el plan y registra cada comida como lo del menú, otra opción del plan o fuera del plan. También lleva el agua, las frutas, los pasos, la palta de la semana, los entrenos, el peso y el sueño. Las cuatro metas del día son las cuatro comidas dentro del plan, las frutas, el agua y los pasos.
-- **Plan** muestra los horarios, el menú de las dos semanas con el día de hoy marcado, las opciones de cada comida, qué comer entre comidas, las listas de alimentos y las recomendaciones.
+- **Plan** muestra las mediciones de la nutricionista, los horarios, el menú de las dos semanas con el día de hoy marcado, las opciones de cada comida, qué comer entre comidas, las listas de alimentos y las recomendaciones.
 - **Año** suma el porcentaje de comidas en plan, los días con las cuatro metas, las sesiones de fuerza, las semanas que llegaron a la meta de fuerza, los días con entreno, los kilómetros y el cambio de peso. Muestra el calendario del año con las metas o el entreno de cada día.
 - **Progreso** grafica el peso, las comidas en plan, los pasos, los minutos de entreno y las horas por deporte en las últimas 4 semanas, las últimas 12 o el año. Abajo lleva las mediciones antropométricas.
 - **Ajustes** cambia las metas, elige qué semana del menú toca y baja o carga una copia de los datos.
@@ -19,6 +19,8 @@ Las calorías que se queman en cada entreno son aproximadas. Salen de los MET de
 ## El plan cifrado
 
 El plan y las mediciones son datos de salud y el repo es público, así que `plan.cifrado.json` va cifrado con AES-GCM de 256 bits. La clave viaja en el fragmento del link personal, `#plan=<clave>`, que el navegador nunca manda al servidor. Al abrir el link, la app baja el archivo, lo descifra en el teléfono, lo valida, lo guarda en `localStorage` y borra la clave de la barra de direcciones.
+
+En el iPhone, la app instalada en la pantalla de inicio no comparte los datos con Safari. Por eso el link también se puede pegar en Plan o en Ajustes.
 
 La clave no está en el repo. Para cifrar un plan nuevo:
 

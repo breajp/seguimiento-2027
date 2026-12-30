@@ -562,7 +562,9 @@ button { cursor: pointer; }
 .deporte.activo .icono { color: var(--brasa-clara); }
 
 /* Plan */
-.vacia-plan { align-items: flex-start; }
+.vacia-plan > .disco { align-self: flex-start; }
+.plegado { margin-top: 12px; }
+.boton:disabled { opacity: 0.6; }
 .horarios { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .horario { display: flex; flex-direction: column; gap: 2px; padding: 12px 10px; border-radius: 14px; background: var(--sup-2); min-width: 0; }
 .horario-hora { font-size: 20px; font-weight: 300; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }

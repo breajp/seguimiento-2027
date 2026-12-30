@@ -59,7 +59,7 @@ const CAMPOS_MEDICION = {
   pliegues: { nombre: 'Suma de 6 pliegues', unidad: 'mm', min: 10, max: 400, dec: 1, formulario: true },
   muscular: { nombre: 'Masa muscular', unidad: 'kg', min: 5, max: 120, dec: 1, formulario: true },
   adiposa: { nombre: 'Masa adiposa', unidad: 'kg', min: 1, max: 150, dec: 1, formulario: true },
-  osea: { nombre: 'Masa ósea', unidad: 'kg', min: 1, max: 30, dec: 1 },
+  osea: { nombre: 'Masa ósea', unidad: 'kg', min: 1, max: 30, dec: 1, formulario: true },
   talla: { nombre: 'Talla', unidad: 'cm', min: 100, max: 230, dec: 1 },
   imc: { nombre: 'IMC', unidad: '', min: 10, max: 60, dec: 1 },
   basal: { nombre: 'Metabolismo basal', unidad: 'kcal', min: 800, max: 4000, dec: 0 },
@@ -514,21 +514,64 @@ function aplicarPlan(plan) {
   guardar();
 }
 
+function extraerClave(texto) {
+  const t = String(texto || '').trim();
+  const m = t.match(/plan=([A-Za-z0-9_-]{43})(?![A-Za-z0-9_-])/) || t.match(/^([A-Za-z0-9_-]{43})$/);
+  return m ? m[1] : null;
+}
+
+async function cargarPlanConClave(clave) {
+  const plan = await abrirPlanCifrado(clave);
+  if (!plan) throw new Error('plan vacío');
+  aplicarPlan(plan);
+  estado.tab = 'plan';
+  estado.semanaMenu = null;
+  render({ arriba: true });
+  avisar('Tu plan quedó guardado en este teléfono');
+}
+
 async function revisarLinkDelPlan() {
-  const m = location.hash.match(/plan=([A-Za-z0-9_-]{43})/);
-  if (!m) return;
+  const clave = extraerClave(location.hash);
+  if (!location.hash.includes('plan=')) return;
   history.replaceState(null, '', location.pathname + location.search);
+  if (!clave) { avisar('No se pudo abrir el plan con ese link.'); return; }
   try {
-    const plan = await abrirPlanCifrado(m[1]);
-    if (!plan) throw new Error('plan vacío');
-    aplicarPlan(plan);
-    estado.tab = 'plan';
-    render({ arriba: true });
-    avisar('Tu plan quedó guardado en este teléfono');
+    await cargarPlanConClave(clave);
   } catch (e) {
     console.warn(e);
     avisar('No se pudo abrir el plan con ese link.');
   }
+}
+
+// La app instalada en el iPhone no ve lo que guardó Safari, así que el link también se puede pegar adentro.
+function formularioLink(textoBoton) {
+  let texto = '';
+  const error = h('p', { class: 'error', role: 'alert' });
+  const boton = h('button', {
+    type: 'button',
+    class: 'boton boton-principal',
+    onclick: async () => {
+      const clave = extraerClave(texto);
+      if (!clave) { error.textContent = 'Ese texto no tiene la clave. Copiá el link completo.'; return; }
+      error.textContent = '';
+      boton.disabled = true;
+      try {
+        await cargarPlanConClave(clave);
+      } catch (e) {
+        console.warn(e);
+        error.textContent = navigator.onLine === false ? 'Hace falta conexión para abrir el plan la primera vez.' : 'No se pudo abrir el plan con ese link.';
+        boton.disabled = false;
+      }
+    },
+  }, textoBoton);
+  return [
+    campo('Tu link', h('input', {
+      type: 'url', class: 'campo-input', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', placeholder: 'https://breajp.github.io/…',
+      oninput: (e) => { texto = e.target.value; },
+    })),
+    error,
+    boton,
+  ];
 }
 
 // ---------------------------------------------------------------------------
@@ -1029,10 +1072,11 @@ function vistaPlan() {
   if (!plan) {
     return h('div', { class: 'pantalla plan' },
       h('header', { class: 'cabecera' }, h('div', { class: 'cabecera-texto' }, h('p', { class: 'sobre' }, 'Nutrición'), h('h1', { class: 'titulo' }, 'Plan'))),
-      h('section', { class: 'tarjeta vacia-plan' },
+      h('section', { class: 'tarjeta vacia-plan formulario' },
         h('span', { class: 'disco' }, icono('candado')),
         h('h2', { class: 'tarjeta-titulo' }, 'Todavía no hay un plan en este teléfono'),
-        h('p', { class: 'texto' }, 'El plan se abre con el link personal que tiene la clave. Abrilo desde este teléfono y queda guardado acá.')));
+        h('p', { class: 'texto' }, 'El plan se abre con tu link personal. Copialo, pegalo acá y queda guardado en este teléfono.'),
+        formularioLink('Abrir el plan')));
   }
   const hoy = hoyClave();
   const menuHoy = menuDe(hoy);
@@ -1045,6 +1089,7 @@ function vistaPlan() {
       h('p', { class: 'sobre' }, 'Nutrición'),
       h('h1', { class: 'titulo' }, 'Plan'),
       h('p', { class: 'bajada' }, [plan.profesional, plan.desde && `plan del ${fechaConAnio(plan.desde)}`].filter(Boolean).join(', ')))),
+    tarjetaMediciones(),
     h('section', { class: 'tarjeta', 'aria-label': 'Horarios' },
       h('h2', { class: 'tarjeta-titulo' }, 'Horarios'),
       h('div', { class: 'horarios' }, MOMENTOS.map(([m, nombre]) => h('div', { class: 'horario' },
@@ -1537,7 +1582,6 @@ function valorMedicion(m, k) {
   const c = CAMPOS_MEDICION[k];
   if (m[k] == null) return null;
   const valor = `${(c.dec ? nf1 : nf0).format(m[k])}${c.unidad ? ` ${c.unidad}` : ''}`;
-  if ((k === 'muscular' || k === 'adiposa') && m.peso) return `${valor}, ${nf1.format((m[k] / m.peso) * 100)} %`;
   return valor;
 }
 
@@ -1545,7 +1589,27 @@ function tarjetaMediciones() {
   const lista = datos.mediciones;
   const ultima = lista[lista.length - 1];
   const anterior = lista[lista.length - 2];
-  const principales = ['peso', 'cintura', 'cadera', 'pliegues', 'muscular', 'adiposa'];
+  // La talla y los índices de la nutricionista no se repiten en cada medición: vale el último que haya.
+  const ultimaCon = (k) => [...lista].reverse().find((m) => m[k] != null);
+  const principales = ['peso', 'talla', 'cintura', 'cadera', 'pliegues', 'muscular', 'adiposa', 'osea'];
+  const medidas = principales.map((k) => {
+    const fuente = k === 'talla' ? ultimaCon(k) : ultima;
+    if (!fuente || fuente[k] == null) return null;
+    const dif = k !== 'talla' && anterior && anterior[k] != null ? ultima[k] - anterior[k] : null;
+    return h('div', { class: 'medida' },
+      h('p', { class: 'etiqueta' }, CAMPOS_MEDICION[k].nombre),
+      h('p', { class: 'medida-valor' }, valorMedicion(fuente, k)),
+      ['muscular', 'adiposa', 'osea'].includes(k) && fuente.peso && h('p', { class: 'medida-dif' }, `${nf1.format((fuente[k] / fuente.peso) * 100)} % del peso`),
+      dif != null && h('p', { class: 'medida-dif' }, `${conSigno(dif)} ${CAMPOS_MEDICION[k].unidad} desde la anterior`));
+  });
+  const imc = ultimaCon('imc');
+  const basal = ultimaCon('basal');
+  const ideal = ultimaCon('pesoIdeal');
+  const indices = [
+    imc && `IMC de ${nf1.format(imc.imc)}.`,
+    basal && `Metabolismo basal de ${nf0.format(basal.basal)} kcal.`,
+    ideal && `Peso ideal según la OMS: ${nf1.format(ideal.pesoIdeal)} kg${ideal.pesoIdealMin != null && ideal.pesoIdealMax != null ? `, con un rango de ${nf1.format(ideal.pesoIdealMin)} a ${nf1.format(ideal.pesoIdealMax)}` : ''}.`,
+  ].filter(Boolean);
   return h('section', { class: 'tarjeta', 'aria-label': 'Mediciones' },
     h('div', { class: 'tarjeta-cab' },
       h('h2', { class: 'tarjeta-titulo' }, 'Mediciones'),
@@ -1553,18 +1617,8 @@ function tarjetaMediciones() {
     ultima
       ? [
         h('p', { class: 'fila-sub' }, [`Última, el ${fechaConAnio(ultima.fecha)}`, ultima.nota].filter(Boolean).join('. ')),
-        h('div', { class: 'medidas' }, principales.filter((k) => ultima[k] != null).map((k) => {
-          const dif = anterior && anterior[k] != null ? ultima[k] - anterior[k] : null;
-          return h('div', { class: 'medida' },
-            h('p', { class: 'etiqueta' }, CAMPOS_MEDICION[k].nombre),
-            h('p', { class: 'medida-valor' }, valorMedicion(ultima, k)),
-            dif != null && h('p', { class: 'medida-dif' }, `${conSigno(dif)} ${CAMPOS_MEDICION[k].unidad} desde la anterior`));
-        })),
-        (ultima.imc != null || ultima.basal != null || ultima.pesoIdeal != null) && h('p', { class: 'nota-plan' }, [
-          ultima.imc != null && `IMC de ${nf1.format(ultima.imc)}.`,
-          ultima.basal != null && `Metabolismo basal de ${nf0.format(ultima.basal)} kcal.`,
-          ultima.pesoIdeal != null && `Peso ideal según la OMS: ${nf1.format(ultima.pesoIdeal)} kg${ultima.pesoIdealMin != null && ultima.pesoIdealMax != null ? `, con un rango de ${nf1.format(ultima.pesoIdealMin)} a ${nf1.format(ultima.pesoIdealMax)}` : ''}.`,
-        ].filter(Boolean).join(' ')),
+        h('div', { class: 'medidas' }, medidas),
+        indices.length > 0 && h('p', { class: 'nota-plan' }, indices.join(' ')),
         lista.length > 1 && tablaMediciones(lista, principales),
       ]
       : h('p', { class: 'vacio' }, 'Cuando te midan, cargá los números acá para ver cómo cambian.'),
@@ -1670,15 +1724,20 @@ function vistaAjustes() {
       h('div', { class: 'dos-columnas' },
         numerico('sueno', 'Sueño por noche', 'h', 4, 12, 1, 'decimal'),
         numerico('pesoMeta', 'Peso objetivo', 'kg', 30, 250, 1, 'decimal'))),
-    datos.plan && h('section', { class: 'tarjeta formulario', 'aria-label': 'Plan' },
+    h('section', { class: 'tarjeta formulario', 'aria-label': 'Plan' },
       h('h2', { class: 'tarjeta-titulo' }, 'Plan'),
-      h('p', { class: 'texto' }, [datos.plan.profesional, datos.plan.desde && `Plan del ${fechaConAnio(datos.plan.desde)}`].filter(Boolean).join('. ')),
-      menuHoy && datos.plan.menu.length > 1 && [
-        h('p', { class: 'etiqueta' }, 'Esta semana del menú toca'),
-        segmentado(datos.plan.menu.map((_, i) => [i + 1, `Semana ${i + 1}`]), menuHoy.semana, (k) => {
-          if (k !== menuHoy.semana) cambiarObjetivo('inicioMenu', sumarDias(lunesDe(datos.objetivos.inicioMenu), 7 * (menuHoy.semana - k)));
-        }, 'Semana del menú'),
-      ]),
+      datos.plan
+        ? [
+          h('p', { class: 'texto' }, [datos.plan.profesional, datos.plan.desde && `Plan del ${fechaConAnio(datos.plan.desde)}`].filter(Boolean).join('. ')),
+          menuHoy && datos.plan.menu.length > 1 && [
+            h('p', { class: 'etiqueta' }, 'Esta semana del menú toca'),
+            segmentado(datos.plan.menu.map((_, i) => [i + 1, `Semana ${i + 1}`]), menuHoy.semana, (k) => {
+              if (k !== menuHoy.semana) cambiarObjetivo('inicioMenu', sumarDias(lunesDe(datos.objetivos.inicioMenu), 7 * (menuHoy.semana - k)));
+            }, 'Semana del menú'),
+          ],
+          h('details', { class: 'tabla-detalle' }, h('summary', null, 'Cargar un plan nuevo'), h('div', { class: 'hoja-contenido formulario plegado' }, formularioLink('Cargar el plan'))),
+        ]
+        : [h('p', { class: 'texto' }, 'Pegá tu link personal para cargar el plan y las mediciones.'), formularioLink('Abrir el plan')]),
     !instalada && h('section', { class: 'tarjeta', 'aria-label': 'Instalar' },
       h('h2', { class: 'tarjeta-titulo' }, 'Usala como app'),
       h('p', { class: 'texto' }, 'En el iPhone, abrila en Safari, tocá Compartir y después Agregar a inicio. En Android, Chrome la ofrece en su menú como Instalar app.'),

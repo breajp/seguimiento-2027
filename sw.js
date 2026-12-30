@@ -1,6 +1,6 @@
 // Guarda la app para que abra sin conexión. Siempre intenta la red primero,
 // así cada versión nueva llega sola.
-const CACHE = 'seguimiento-2027-v11';
+const CACHE = 'seguimiento-2027-v12';
 const ARCHIVOS = [
   './',
   './index.html',
@@ -30,6 +30,11 @@ self.addEventListener('fetch', (e) => {
   if (pedido.method !== 'GET' || new URL(pedido.url).origin !== self.location.origin) return;
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
+    // Las fotos no cambian nunca: cada una tiene un nombre propio. Se sirven desde el teléfono si ya están.
+    if (new URL(pedido.url).pathname.includes('/fotos/')) {
+      const guardada = await cache.match(pedido);
+      if (guardada) return guardada;
+    }
     try {
       const respuesta = await Promise.race([
         fetch(pedido),

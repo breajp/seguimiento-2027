@@ -276,6 +276,12 @@ function saneaMedicion(m) {
   return alguno ? r : null;
 }
 
+function saneaMacros(m) {
+  if (!m || typeof m !== 'object') return null;
+  const r = { p: num(m.p, 0, 300, 0), c: num(m.c, 0, 500, 0), g: num(m.g, 0, 300, 0), kcal: num(m.kcal, 0, 5000, 0) };
+  return r.p == null || r.kcal == null ? null : r;
+}
+
 function saneaPlan(p) {
   if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
   const lista = (v, max) => (Array.isArray(v) ? v.slice(0, max) : []);
@@ -293,7 +299,12 @@ function saneaPlan(p) {
   };
   for (const [k] of COMIDAS) {
     plan.ideas[k] = lista(p.ideas && p.ideas[k], 40)
-      .map((o) => (o && typeof o === 'object' ? { titulo: txt(o.titulo, 80), detalle: txt(o.detalle, 400) } : null))
+      .map((o) => (o && typeof o === 'object' ? {
+        titulo: txt(o.titulo, 80),
+        detalle: txt(o.detalle, 400),
+        foto: typeof o.foto === 'string' && /^fotos\/[a-f0-9]{12}\.webp$/.test(o.foto) ? o.foto : null,
+        macros: saneaMacros(o.macros),
+      } : null))
       .filter((o) => o && o.titulo);
   }
   for (const [m] of MOMENTOS) {
@@ -935,6 +946,29 @@ function listaIdeas(items) {
     o.detalle && h('p', { class: 'fila-sub' }, o.detalle))));
 }
 
+// Cada idea con foto va como una tarjeta con la proteína encima; al tocarla se abre con todos los macros.
+function platos(items, comida) {
+  return h('ul', { class: 'platos' }, items.map((o) => h('li', null,
+    h('button', { type: 'button', class: `plato${o.foto ? '' : ' sin-foto'}`, onclick: () => hojaPlato(o, comida) },
+      o.foto && h('img', { src: o.foto, alt: '', loading: 'lazy', decoding: 'async', width: 720, height: 720 }),
+      h('span', { class: 'plato-velo', 'aria-hidden': 'true' }),
+      o.macros && h('span', { class: 'plato-prote' }, h('b', null, String(o.macros.p)), ' g prote'),
+      h('span', { class: 'plato-pie' },
+        h('span', { class: 'plato-titulo' }, o.titulo),
+        o.macros && h('span', { class: 'plato-macros' }, `${o.macros.c} g carbos · ${o.macros.kcal} kcal`))))));
+}
+
+function hojaPlato(o, comida) {
+  const m = o.macros;
+  abrirHoja(o.titulo, h('div', { class: 'hoja-contenido' },
+    o.foto && h('img', { class: 'plato-foto', src: o.foto, alt: '', decoding: 'async', width: 720, height: 720 }),
+    m && h('div', { class: 'macros' },
+      [['Proteína', `${m.p} g`, true], ['Carbos', `${m.c} g`], ['Grasas', `${m.g} g`], ['Calorías', String(m.kcal)]].map(([nombre, valor, fuerte]) =>
+        h('div', { class: `macro${fuerte ? ' fuerte' : ''}` }, h('span', { class: 'macro-valor' }, valor), h('span', { class: 'macro-nombre' }, nombre)))),
+    o.detalle && h('p', { class: 'texto' }, o.detalle),
+    m && h('p', { class: 'nota-macros' }, 'Son aproximados, con la porción de proteína del plan.')), comida);
+}
+
 function armadoDe(plan, k) {
   if (k === 'snacks') return null;
   const partes = [];
@@ -969,9 +1003,14 @@ function vistaPlan() {
       h('h1', { class: 'titulo' }, 'Comidas'),
       h('p', { class: 'bajada' }, plan.profesional ? `Todas entran en el plan de ${plan.profesional}` : 'Todas entran en tu plan'))),
     segmentado(COMIDAS.map(([c, corto]) => [c, corto]), k, (c) => { estado.comida = c; render(); }, 'Comida', 'compacto'),
-    h('section', { class: 'tarjeta', 'aria-label': titulo },
-      h('div', { class: 'tarjeta-cab' }, h('h2', { class: 'tarjeta-titulo' }, titulo), cuando && h('span', { class: 'tarjeta-sub' }, cuando)),
-      ideas.length ? listaIdeas(ideas) : h('p', { class: 'vacio' }, 'El plan no trae ideas para esta comida.')),
+    ideas.some((o) => o.foto)
+      ? h('section', { class: 'galeria', 'aria-label': titulo },
+        h('div', { class: 'tarjeta-cab' }, h('h2', { class: 'tarjeta-titulo' }, titulo), cuando && h('span', { class: 'tarjeta-sub' }, cuando)),
+        platos(ideas, titulo),
+        ideas.some((o) => o.macros) && h('p', { class: 'nota-macros' }, 'Macros aproximados, con la porción de proteína del plan.'))
+      : h('section', { class: 'tarjeta', 'aria-label': titulo },
+        h('div', { class: 'tarjeta-cab' }, h('h2', { class: 'tarjeta-titulo' }, titulo), cuando && h('span', { class: 'tarjeta-sub' }, cuando)),
+        ideas.length ? listaIdeas(ideas) : h('p', { class: 'vacio' }, 'El plan no trae ideas para esta comida.')),
     armadoDe(plan, k),
     plan.alimentos.map((a) => h('details', { class: 'tarjeta tabla-detalle' },
       h('summary', null, a.titulo),

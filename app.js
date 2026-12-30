@@ -556,7 +556,27 @@ function escalones(e) {
   const logrados = metas.filter(llego).length;
   const metaMes = metas[mes];
   const faltaMes = Math.abs(metaMes - actual);
-  return { mes, metas, logrados, metaMes, faltaMes, cumplioMes: llego(metaMes), atraso: Math.max(0, mes - logrados) };
+  // Un mes cuenta recién cuando cierra, con el último valor que había ese día.
+  const cerrados = hoy < `${ANIO}-01-01` ? 0 : hoy >= `${ANIO + 1}-01-01` ? 12 : mes;
+  const serie = serieMetrica(e.k);
+  const alCierre = (i) => {
+    const fin = i === 11 ? `${ANIO + 1}-01-01` : `${ANIO}-${pad(i + 2)}-01`;
+    let v = null;
+    for (const p of serie) if (p.k < fin) v = p.valor;
+    return v;
+  };
+  const cierres = metas.map((m, i) => {
+    if (i >= cerrados) return i === mes && cerrados < 12 ? 'actual' : 'futuro';
+    const v = alCierre(i);
+    return v != null && sentido * (redondo(v) - m) >= -1e-9 ? 'cumplido' : 'no';
+  });
+  const cumplidos = cierres.filter((c) => c === 'cumplido').length;
+  return { mes, metas, logrados, metaMes, faltaMes, cumplioMes: llego(metaMes), atraso: Math.max(0, mes - logrados), cerrados, cierres, cumplidos };
+}
+
+function textoCierres(esc) {
+  if (!esc.cerrados) return 'Todavía no cerró ningún mes';
+  return `Cumpliste ${esc.cumplidos} de ${esc.cerrados} ${esc.cerrados === 1 ? 'mes cerrado' : 'meses cerrados'}`;
 }
 
 function ritmo(esc) {
@@ -766,12 +786,6 @@ hoja.addEventListener('cancel', (e) => { e.preventDefault(); cerrarHoja(); });
 // Piezas comunes
 // ---------------------------------------------------------------------------
 
-function medidor(valor, meta, etiqueta, pasado = false) {
-  const p = meta > 0 ? Math.min(1, valor / meta) : 0;
-  return h('div', { class: 'medidor', role: 'meter', 'aria-label': etiqueta, 'aria-valuemin': 0, 'aria-valuemax': meta, 'aria-valuenow': Math.min(valor, meta) },
-    h('div', { class: `medidor-relleno${pasado ? ' pasado' : ''}`, style: { width: `${p * 100}%` } }));
-}
-
 function segmentado(opciones, actual, alElegir, etiqueta, clase = '') {
   return h('div', { class: `segmentado ${clase}`.trim(), role: 'radiogroup', 'aria-label': etiqueta },
     opciones.map(([valor, texto]) => h('button', {
@@ -889,7 +903,8 @@ function tarjetaObjetivo() {
       h('span', { class: 'heroe-de' }, e.meta != null ? `meta de ${fmtMetrica(e.k, e.meta)}${equivale}` : (def.unidad || 'hoy'))),
     esc
       ? [
-        tiraEscalones(e, esc),
+        tiraEscalones(esc),
+        h('p', { class: 'cierres-texto' }, `${textoCierres(esc)}.`),
         h('div', { class: 'mes-meta' },
           h('div', { class: 'mes-meta-texto' },
             h('p', { class: 'etiqueta' }, `Meta de ${MESES[esc.mes]}`),
@@ -900,13 +915,16 @@ function tarjetaObjetivo() {
       : h('button', { type: 'button', class: 'boton', onclick: () => hojaMeta(e.k) }, 'Poné tu meta'));
 }
 
-// Doce tramos, uno por mes: llenos los que ya pasaste y a medias el que estás subiendo.
-function tiraEscalones(e, esc) {
-  const parcial = Math.max(0, Math.min(0.99, e.avance * 12 - esc.logrados));
-  return h('div', { class: 'escalones', role: 'img', 'aria-label': `Llevás ${esc.logrados} de 12 escalones. Estás en ${MESES[esc.mes]}.` },
-    esc.metas.map((_, i) => h('span', { class: `escalon${i === esc.mes ? ' actual' : ''}` },
-      h('span', { class: 'escalon-barra' }, h('span', { class: 'escalon-relleno', style: { width: `${(i < esc.logrados ? 1 : i === esc.logrados ? parcial : 0) * 100}%` } })),
+// Doce tramos, uno por mes. Cada uno se pinta cuando el mes cierra: lleno si llegaste a la meta de ese mes.
+function tiraEscalones(esc) {
+  return h('div', { class: 'escalones', role: 'img', 'aria-label': `${textoCierres(esc)}. Estás en ${MESES[esc.mes]}.` },
+    esc.cierres.map((c, i) => h('span', { class: `escalon ${c}` },
+      h('span', { class: 'escalon-barra' }),
       h('span', { class: 'escalon-mes' }, MESES[i][0].toUpperCase()))));
+}
+
+function tiraMini(esc) {
+  return h('span', { class: 'tira-mini', role: 'img', 'aria-label': textoCierres(esc) }, esc.cierres.map((c) => h('span', { class: c })));
 }
 
 function tarjetaMetricas() {
@@ -933,7 +951,7 @@ function tarjetaMetricas() {
         h('span', { class: 'metrica-valor' }, fmtMetrica(e.k, e.actual.valor)),
         esc
           ? [
-            medidor(e.avance, 1, `Avance hacia la meta de ${def.nombre}`),
+            tiraMini(esc),
             h('span', { class: 'metrica-pie' }, `${mayuscula(MESES[esc.mes])}: ${fmtMetrica(e.k, esc.metaMes, false)}`),
             h('span', { class: 'metrica-pie' }, `Meta: ${fmtMetrica(e.k, e.meta, false)}`),
           ]
@@ -1319,7 +1337,9 @@ function hojaMeta(k) {
       e.derivada && h('p', { class: 'fila-sub' }, `La meta de ${fmtMetrica(k, e.meta)} sale de ${e.origen}.`),
       h('dl', { class: 'lista-medidas mes-a-mes' }, esc.metas.map((v, i) => [
         h('dt', { class: i === esc.mes ? 'actual' : '' }, mayuscula(MESES[i])),
-        h('dd', { class: i < esc.logrados ? 'logrado' : '' }, fmtMetrica(k, v), i < esc.logrados && h('span', { class: 'medida-dif' }, '  Cumplida')),
+        h('dd', { class: esc.cierres[i] === 'cumplido' ? 'logrado' : '' }, fmtMetrica(k, v),
+          esc.cierres[i] === 'cumplido' && h('span', { class: 'medida-dif' }, '  Cumplida'),
+          esc.cierres[i] === 'no' && h('span', { class: 'medida-dif' }, '  No llegaste')),
       ])),
     ],
     campo('Meta', h('input', {

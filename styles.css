@@ -660,7 +660,9 @@ button { cursor: pointer; }
 /* Escalones del objetivo, uno por mes */
 .escalones { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; margin-top: 4px; }
 .escalon { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
-.escalon-barra { width: 100%; height: 10px; border-radius: 3px; background: var(--brasa-pista); overflow: hidden; }
+.escalon-barra { width: 100%; height: 10px; border-radius: 3px; background: rgba(255, 238, 224, 0.08); overflow: hidden; }
+.escalon.cumplido .escalon-barra { background: var(--brasa); }
+.escalon.no .escalon-barra { background: rgba(255, 123, 114, 0.3); }
 .escalon:first-child .escalon-barra { border-radius: 999px 3px 3px 999px; }
 .escalon:last-child .escalon-barra { border-radius: 3px 999px 999px 3px; }
 .escalon-relleno { display: block; height: 100%; background: var(--brasa); }
@@ -971,3 +973,11 @@ button { cursor: pointer; }
 .soma-halo { fill: var(--brasa-pista); }
 .soma-punto { fill: var(--brasa); stroke: var(--sup-1); stroke-width: 2; }
 .macros.tres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* Meses cerrados en cada métrica */
+.tira-mini { display: grid; grid-template-columns: repeat(12, 1fr); gap: 2px; margin-top: 2px; }
+.tira-mini span { height: 5px; border-radius: 2px; background: rgba(255, 238, 224, 0.1); }
+.tira-mini .cumplido { background: var(--brasa); }
+.tira-mini .no { background: rgba(255, 123, 114, 0.35); }
+.tira-mini .actual { box-shadow: inset 0 0 0 1px var(--brasa-clara); }
+.cierres-texto { margin: -2px 0 0; color: var(--tinta-3); font-size: 12.5px; }

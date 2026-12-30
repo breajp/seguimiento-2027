@@ -85,15 +85,17 @@ const CAMPOS_MEDICION = {
 
 // Lo que se puede poner como objetivo. La dirección sale de la meta: si queda arriba del arranque, mejora subiendo.
 const METRICAS = {
-  imc: { nombre: 'IMC', unidad: '', dec: 1, min: 15, max: 40 },
-  imo: { nombre: 'Índice músculo/óseo', unidad: '', dec: 2, min: 2, max: 7 },
-  adm: { nombre: 'Índice adiposo/muscular', unidad: '', dec: 2, min: 0.1, max: 2 },
-  peso: { nombre: 'Peso', unidad: 'kg', dec: 1, min: 40, max: 200 },
-  brazoFlex: { nombre: 'Bíceps', unidad: 'cm', dec: 1, min: 20, max: 60, detalle: 'Brazo flexionado en tensión' },
+  imo: { nombre: 'Índice músculo/óseo', corto: 'Músculo/óseo', unidad: '', dec: 2, min: 2, max: 7 },
   muscular: { nombre: 'Masa muscular', unidad: 'kg', dec: 1, min: 10, max: 100 },
+  peso: { nombre: 'Peso', unidad: 'kg', dec: 1, min: 40, max: 200 },
+  imc: { nombre: 'IMC', unidad: '', dec: 1, min: 15, max: 40 },
   adiposa: { nombre: 'Masa adiposa', unidad: 'kg', dec: 1, min: 2, max: 80 },
-  pliegues: { nombre: 'Suma de 6 pliegues', unidad: 'mm', dec: 0, min: 20, max: 300 },
+  adm: { nombre: 'Índice adiposo/muscular', corto: 'Adiposo/muscular', unidad: '', dec: 2, min: 0.1, max: 2 },
+  pliegues: { nombre: 'Suma de 6 pliegues', corto: '6 pliegues', unidad: 'mm', dec: 0, min: 20, max: 300 },
+  brazoFlex: { nombre: 'Bíceps', unidad: 'cm', dec: 1, min: 20, max: 60, detalle: 'Brazo flexionado en tensión' },
   cintura: { nombre: 'Cintura', unidad: 'cm', dec: 1, min: 50, max: 150 },
+  icc: { nombre: 'Índice cintura/cadera', corto: 'Cintura/cadera', unidad: '', dec: 2, min: 0.5, max: 1.5 },
+  osea: { nombre: 'Masa ósea', unidad: 'kg', dec: 1, min: 3, max: 25 },
 };
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -518,9 +520,21 @@ function serieMetrica(k) {
   const calculos = {
     imo: (m) => (m.muscular != null && m.osea ? m.muscular / m.osea : null),
     adm: (m) => (m.adiposa != null && m.muscular ? m.adiposa / m.muscular : null),
+    icc: (m) => (m.cintura != null && m.cadera ? m.cintura / m.cadera : null),
   };
   const valor = calculos[k] || ((m) => m[k]);
   return datos.mediciones.map((m) => ({ k: m.fecha, valor: valor(m) })).filter((p) => p.valor != null);
+}
+
+// La masa muscular sigue la meta del índice músculo/óseo mientras no tenga una propia.
+function metaDe(k) {
+  const metas = datos.objetivos.metas;
+  if (metas[k] != null) return { valor: metas[k], derivada: false };
+  if (k === 'muscular' && metas.imo != null) {
+    const m = [...datos.mediciones].reverse().find((x) => x.osea != null);
+    if (m) return { valor: metas.imo * m.osea, derivada: true };
+  }
+  return null;
 }
 
 function estadoMetrica(k) {
@@ -528,8 +542,9 @@ function estadoMetrica(k) {
   if (!serie.length) return null;
   const inicio = serie[0];
   const actual = serie[serie.length - 1];
-  const meta = datos.objetivos.metas[k] ?? null;
-  const r = { k, inicio, actual, meta, avance: null, falta: null, cumplida: false, enContra: false };
+  const md = metaDe(k);
+  const meta = md ? md.valor : null;
+  const r = { k, inicio, actual, meta, derivada: md ? md.derivada : false, avance: null, falta: null, cumplida: false, enContra: false };
   if (meta == null) return r;
   const total = meta - inicio.valor;
   r.falta = meta - actual.valor;
@@ -550,6 +565,30 @@ function textoFalta(e) {
   if (e.cumplida) return 'Meta cumplida';
   const falta = fmtMetrica(e.k, Math.abs(e.falta));
   return e.enContra ? `Faltan ${falta}, más que al arrancar` : `Faltan ${falta}`;
+}
+
+// El camino a la meta se parte en doce escalones iguales, uno por cada mes del año.
+function escalones(e) {
+  if (!e || e.meta == null) return null;
+  const hoy = hoyClave();
+  const mes = hoy < `${ANIO}-01-01` ? 0 : hoy >= `${ANIO + 1}-01-01` ? 11 : deClave(hoy).getMonth();
+  const escala = 10 ** METRICAS[e.k].dec;
+  const redondo = (v) => Math.round(v * escala) / escala;
+  const total = e.meta - e.inicio.valor;
+  const sentido = Math.sign(total) || 1;
+  const metas = Array.from({ length: 12 }, (_, i) => redondo(e.inicio.valor + (total * (i + 1)) / 12));
+  const actual = redondo(e.actual.valor);
+  const llego = (v) => sentido * (actual - v) >= -1e-9;
+  const logrados = metas.filter(llego).length;
+  const metaMes = metas[mes];
+  const faltaMes = Math.abs(metaMes - actual);
+  return { mes, metas, logrados, metaMes, faltaMes, cumplioMes: llego(metaMes), atraso: Math.max(0, mes - logrados) };
+}
+
+function ritmo(esc) {
+  if (esc.atraso > 0) return `Atrasado ${esc.atraso} ${esc.atraso === 1 ? 'mes' : 'meses'}`;
+  if (esc.logrados > esc.mes + 1) return 'Adelantado';
+  return 'Al día';
 }
 
 function pesoHasta(f) {
@@ -844,6 +883,7 @@ function vistaHoy() {
     cabeceraDia(f),
     tiraSemana(f),
     tarjetaObjetivo(),
+    tarjetaMetricas(),
     tarjetaResumen(f, d),
     tarjetaComidas(f, d),
     tarjetaHabitos(f, d),
@@ -912,24 +952,59 @@ function tarjetaObjetivo() {
   const def = METRICAS[e.k];
   const eq = e.meta != null ? equivalenciaMeta(e.k, e.meta) : null;
   const equivale = eq ? `, que son ${eq}` : '';
-  const otras = Object.keys(METRICAS).filter((k) => k !== e.k && o.metas[k] != null).map(estadoMetrica).filter(Boolean).slice(0, 2);
+  const esc = escalones(e);
   return h('section', { class: 'tarjeta objetivo', 'aria-label': 'Tu objetivo' },
     h('div', { class: 'tarjeta-cab' }, h('p', { class: 'etiqueta' }, 'Tu objetivo'), h('span', { class: 'tarjeta-sub' }, def.nombre)),
     h('div', { class: 'heroe' },
       h('span', { class: 'heroe-num' }, fmtMetrica(e.k, e.actual.valor, false)),
       h('span', { class: 'heroe-de' }, e.meta != null ? `meta de ${fmtMetrica(e.k, e.meta)}${equivale}` : (def.unidad || 'hoy'))),
-    e.meta != null
+    esc
       ? [
-        medidor(e.avance, 1, `Avance hacia la meta de ${def.nombre}`),
-        h('div', { class: 'escala' },
-          h('span', null, `Arrancaste en ${fmtMetrica(e.k, e.inicio.valor)} el ${fechaCorta(e.inicio.k)}`),
-          h('span', { class: 'escala-falta' }, textoFalta(e))),
+        tiraEscalones(e, esc),
+        h('div', { class: 'mes-meta' },
+          h('div', { class: 'mes-meta-texto' },
+            h('p', { class: 'etiqueta' }, `Meta de ${MESES[esc.mes]}`),
+            h('p', { class: 'fila-sub' }, esc.cumplioMes ? `La cumpliste. ${ritmo(esc)}.` : `Faltan ${fmtMetrica(e.k, esc.faltaMes)}. ${ritmo(esc)}.`)),
+          h('span', { class: 'mes-meta-valor' }, fmtMetrica(e.k, esc.metaMes))),
+        h('button', { type: 'button', class: 'enlace', onclick: () => hojaMeta(e.k) }, 'Ver mes a mes'),
       ]
-      : h('button', { type: 'button', class: 'boton', onclick: () => hojaMeta(e.k) }, 'Poné tu meta'),
-    otras.length > 0 && h('div', { class: 'mini-medidores' }, otras.map((x) => h('div', { class: 'mini' },
-      h('div', { class: 'mini-cab' }, h('span', { class: 'etiqueta' }, METRICAS[x.k].nombre), h('span', { class: 'mini-valor' }, fmtMetrica(x.k, x.actual.valor, false), h('span', { class: 'mini-de' }, ` → ${fmtMetrica(x.k, x.meta)}`))),
-      medidor(x.avance, 1, `Avance hacia la meta de ${METRICAS[x.k].nombre}`)))),
-    h('button', { type: 'button', class: 'enlace', onclick: () => irA('progreso') }, 'Ver tus datos y tus metas'));
+      : h('button', { type: 'button', class: 'boton', onclick: () => hojaMeta(e.k) }, 'Poné tu meta'));
+}
+
+// Doce tramos, uno por mes: llenos los que ya pasaste y a medias el que estás subiendo.
+function tiraEscalones(e, esc) {
+  const parcial = Math.max(0, Math.min(0.99, e.avance * 12 - esc.logrados));
+  return h('div', { class: 'escalones', role: 'img', 'aria-label': `Llevás ${esc.logrados} de 12 escalones. Estás en ${MESES[esc.mes]}.` },
+    esc.metas.map((_, i) => h('span', { class: `escalon${i === esc.mes ? ' actual' : ''}` },
+      h('span', { class: 'escalon-barra' }, h('span', { class: 'escalon-relleno', style: { width: `${(i < esc.logrados ? 1 : i === esc.logrados ? parcial : 0) * 100}%` } })),
+      h('span', { class: 'escalon-mes' }, MESES[i][0].toUpperCase()))));
+}
+
+function tarjetaMetricas() {
+  const o = datos.objetivos;
+  const estados = Object.keys(METRICAS).filter((k) => k !== o.principal).map(estadoMetrica).filter(Boolean);
+  if (!estados.length) return null;
+  const ultima = datos.mediciones[datos.mediciones.length - 1];
+  return h('section', { class: 'tarjeta', 'aria-label': 'Tus métricas' },
+    h('div', { class: 'tarjeta-cab' },
+      h('h2', { class: 'tarjeta-titulo' }, 'Tus métricas'),
+      ultima && h('span', { class: 'tarjeta-sub' }, `Medido el ${fechaCorta(ultima.fecha)}`)),
+    h('div', { class: 'metricas' }, estados.map((e) => {
+      const def = METRICAS[e.k];
+      const esc = escalones(e);
+      return h('button', { type: 'button', class: 'metrica', onclick: () => hojaMeta(e.k) },
+        // La barra deja cortar el nombre ahí y no a mitad de palabra.
+        h('span', { class: 'etiqueta' }, (def.corto || def.nombre).replace('/', '/\u200b')),
+        h('span', { class: 'metrica-valor' }, fmtMetrica(e.k, e.actual.valor)),
+        esc
+          ? [
+            medidor(e.avance, 1, `Avance hacia la meta de ${def.nombre}`),
+            h('span', { class: 'metrica-pie' }, `${mayuscula(MESES[esc.mes])}: ${fmtMetrica(e.k, esc.metaMes, false)}`),
+            h('span', { class: 'metrica-pie' }, `Meta: ${fmtMetrica(e.k, e.meta, false)}`),
+          ]
+          : h('span', { class: 'metrica-pie poner' }, 'Poner meta'));
+    })),
+    h('button', { type: 'button', class: 'enlace', onclick: () => irA('progreso') }, 'Ver el detalle de tus datos'));
 }
 
 function tarjetaResumen(f, d) {
@@ -1821,9 +1896,18 @@ function hojaMeta(k) {
     render();
     avisar(principal ? `${def.nombre} es tu objetivo principal` : 'Meta guardada');
   };
+  const esc = escalones(e);
   abrirHoja(def.nombre, h('div', { class: 'hoja-contenido formulario' },
     e && h('p', { class: 'texto' }, `Hoy ${fmtMetrica(k, e.actual.valor)}. Arrancaste en ${fmtMetrica(k, e.inicio.valor)} el ${fechaCorta(e.inicio.k)}.`),
     def.detalle && h('p', { class: 'fila-sub' }, `Se mide como ${def.detalle.toLowerCase()}.`),
+    esc && [
+      h('p', { class: 'etiqueta separador' }, 'Mes a mes'),
+      e.derivada && h('p', { class: 'fila-sub' }, `La meta de ${fmtMetrica(k, e.meta)} sale de tu meta de índice músculo/óseo.`),
+      h('dl', { class: 'lista-medidas mes-a-mes' }, esc.metas.map((v, i) => [
+        h('dt', { class: i === esc.mes ? 'actual' : '' }, mayuscula(MESES[i])),
+        h('dd', { class: i < esc.logrados ? 'logrado' : '' }, fmtMetrica(k, v), i < esc.logrados && h('span', { class: 'medida-dif' }, '  Cumplida')),
+      ])),
+    ],
     campo('Meta', h('input', {
       type: 'text', inputmode: 'decimal', class: 'campo-input', autocomplete: 'off', value: texto,
       oninput: (ev) => { texto = ev.target.value; error.textContent = ''; pintarEquivalencia(); },

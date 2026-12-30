@@ -654,6 +654,45 @@ button { cursor: pointer; }
 .lista-medidas dt { color: var(--tinta-2); }
 .lista-medidas dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lista-medidas .medida-dif { display: inline; }
+.mes-a-mes dt.actual { color: var(--brasa-clara); font-weight: 500; }
+.mes-a-mes dd.logrado { color: var(--brasa-clara); }
+
+/* Escalones del objetivo, uno por mes */
+.escalones { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; margin-top: 4px; }
+.escalon { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+.escalon-barra { width: 100%; height: 10px; border-radius: 3px; background: var(--brasa-pista); overflow: hidden; }
+.escalon:first-child .escalon-barra { border-radius: 999px 3px 3px 999px; }
+.escalon:last-child .escalon-barra { border-radius: 3px 999px 999px 3px; }
+.escalon-relleno { display: block; height: 100%; background: var(--brasa); }
+.escalon-mes { color: var(--tinta-3); font-size: 11px; letter-spacing: 0.04em; }
+.escalon.actual .escalon-barra { box-shadow: inset 0 0 0 1px var(--brasa-clara); }
+.escalon.actual .escalon-mes { color: var(--brasa-clara); font-weight: 600; }
+.mes-meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 12px; border-top: 1px solid var(--linea); }
+.mes-meta-texto { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.mes-meta-valor { font-size: 26px; font-weight: 300; letter-spacing: -0.02em; white-space: nowrap; }
+
+/* Todas las métricas en Hoy */
+.metricas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.metrica {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--sup-2);
+  color: var(--tinta);
+  font: inherit;
+  text-align: left;
+}
+.metrica:active { background: var(--sup-3); }
+.metrica .etiqueta { overflow-wrap: anywhere; }
+.metrica .medidor { height: 5px; margin-top: 2px; }
+.metrica-valor { font-size: 20px; font-weight: 400; letter-spacing: -0.01em; white-space: nowrap; }
+.metrica-pie { color: var(--tinta-3); font-size: 12px; }
+.metrica-pie.poner { color: var(--brasa-clara); }
 
 /* Mediciones */
 .medidas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }

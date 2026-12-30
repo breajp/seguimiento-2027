@@ -337,6 +337,7 @@ function saneaPlan(p) {
   };
   plan.mediciones = lista(p.mediciones, 50).map(saneaMedicion).filter(Boolean);
   plan.metas = saneaMetas(p.metas);
+  plan.quitarMetas = p.metas && typeof p.metas === 'object' ? Object.keys(METRICAS).filter((k) => p.metas[k] === null) : [];
   plan.principal = METRICAS[p.principal] ? p.principal : null;
   return plan;
 }
@@ -496,6 +497,17 @@ function fmtMetrica(k, v, conUnidad = true) {
   return conUnidad && d.unidad ? `${n} ${d.unidad}` : n;
 }
 
+// Lo que significa una meta en algo más concreto: el IMC en kilos y el músculo/óseo en kilos de músculo.
+function equivalenciaMeta(k, v) {
+  const talla = tallaActual();
+  if (k === 'imc' && talla) return `${nf1.format(v * (talla / 100) ** 2)} kg`;
+  if (k === 'imo') {
+    const m = [...datos.mediciones].reverse().find((x) => x.osea != null);
+    if (m) return `${nf1.format(v * m.osea)} kg de músculo`;
+  }
+  return null;
+}
+
 function serieMetrica(k) {
   if (k === 'peso') return pesosOrdenados();
   if (k === 'imc') {
@@ -631,13 +643,10 @@ function aplicarPlan(plan, version) {
     if (m.nota) previa.nota = m.nota;
   }
   datos.mediciones.sort((a, b) => a.fecha.localeCompare(b.fecha));
+  // Las metas del plan pisan las del teléfono y una meta en null se quita.
   Object.assign(o.metas, plan.metas);
+  for (const k of plan.quitarMetas) delete o.metas[k];
   if (plan.principal) o.principal = plan.principal;
-  // Sin metas propias, arranca con el peso ideal del informe y el IMC que le corresponde.
-  const ref = [...datos.mediciones].reverse().find((m) => m.pesoIdeal != null);
-  const talla = tallaActual();
-  if (ref && o.metas.peso == null) o.metas.peso = ref.pesoIdeal;
-  if (ref && talla && o.metas.imc == null) o.metas.imc = num(ref.pesoIdeal / (talla / 100) ** 2, METRICAS.imc.min, METRICAS.imc.max, 1);
   guardar();
 }
 
@@ -901,8 +910,8 @@ function tarjetaObjetivo() {
   const e = estadoMetrica(o.principal);
   if (!e) return null;
   const def = METRICAS[e.k];
-  const talla = tallaActual();
-  const equivale = e.k === 'imc' && e.meta != null && talla ? `, que son ${nf1.format(e.meta * (talla / 100) ** 2)} kg` : '';
+  const eq = e.meta != null ? equivalenciaMeta(e.k, e.meta) : null;
+  const equivale = eq ? `, que son ${eq}` : '';
   const otras = Object.keys(METRICAS).filter((k) => k !== e.k && o.metas[k] != null).map(estadoMetrica).filter(Boolean).slice(0, 2);
   return h('section', { class: 'tarjeta objetivo', 'aria-label': 'Tu objetivo' },
     h('div', { class: 'tarjeta-cab' }, h('p', { class: 'etiqueta' }, 'Tu objetivo'), h('span', { class: 'tarjeta-sub' }, def.nombre)),
@@ -1792,14 +1801,14 @@ function hojaMeta(k) {
   const def = METRICAS[k];
   const e = estadoMetrica(k);
   const o = datos.objetivos;
-  const talla = tallaActual();
   let texto = o.metas[k] != null ? fmtMetrica(k, o.metas[k], false) : '';
   const error = h('p', { class: 'error', role: 'alert' });
   const equivalencia = h('p', { class: 'fila-sub' });
   const pintarEquivalencia = () => {
-    if (k !== 'imc' || !talla) return;
     const v = leerDecimal(texto);
-    equivalencia.textContent = v ? `Con tu talla, un IMC de ${nf1.format(v)} son ${nf1.format(v * (talla / 100) ** 2)} kg.` : '';
+    const eq = v ? equivalenciaMeta(k, v) : null;
+    const base = k === 'imc' ? 'Con tu talla, un IMC de' : 'Con tu masa ósea, un índice de';
+    equivalencia.textContent = eq ? `${base} ${fmtMetrica(k, v)} son ${eq}.` : '';
   };
   pintarEquivalencia();
   const guardarMeta = (principal) => {

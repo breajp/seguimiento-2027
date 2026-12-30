@@ -1,20 +1,21 @@
 # 2027
 
-App web para el celular que sigue el plan de nutrición y los entrenos del 2027.
+App web para el celular que sigue las metas del cuerpo mes a mes durante 2027, con el plan de nutrición a mano.
 
 Se publica en GitHub Pages: https://breajp.github.io/seguimiento-2027/
 
 ## Cómo funciona
 
-- **Hoy** arranca con el objetivo principal: el valor de hoy, la meta, de dónde arrancó y cuánto falta. Después muestra el menú del día según el plan y registra cada comida como lo del menú, otra opción del plan o fuera del plan. También lleva el agua, las frutas, los pasos, la palta de la semana, los entrenos, el peso y el sueño. Las cuatro metas del día son las cuatro comidas dentro del plan, las frutas, el agua y los pasos.
+No se carga nada por día. Una vez por mes se carga la medición: el informe de la nutricionista o el peso y las medidas propias.
+
+- **Inicio** arranca con el objetivo principal partido en doce escalones iguales, uno por mes, con la meta del mes y si vas al día. Debajo muestra cada métrica con su valor, la meta del mes y la de diciembre, y si ya se cargó la medición del mes.
+- **Evolución** grafica cada métrica mes a mes: tu línea y, punteada, la del objetivo, que va del arranque a la meta de diciembre. Abajo están los datos de la última medición: índices, perímetros, pliegues y las cinco masas, con la tabla de todas.
 - **Plan** muestra los horarios, el menú de las dos semanas con el día de hoy marcado, las opciones de cada comida, qué comer entre comidas, las listas de alimentos y las recomendaciones.
-- **Año** suma el porcentaje de comidas en plan, los días con las cuatro metas, las sesiones de fuerza, las semanas que llegaron a la meta de fuerza, los días con entreno, los kilómetros y el cambio de peso. Muestra el calendario del año con las metas o el entreno de cada día.
-- **Progreso** arranca con las metas y los datos de la última medición: básicos, índices, perímetros, pliegues y las cinco masas. Los índices músculo/óseo, adiposo/muscular, cintura/cadera y el IMC se calculan de cada medición. Abajo grafica el peso, las comidas en plan, los pasos, los minutos de entreno y las horas por deporte en las últimas 4 semanas, las últimas 12 o el año.
-- **Ajustes** cambia las metas, elige qué semana del menú toca y baja o carga una copia de los datos.
+- **Ajustes** carga el plan con el link, elige qué semana del menú toca y baja o carga una copia de los datos.
 
-Los datos quedan en el `localStorage` del teléfono y nunca salen de ahí. No hay servidor, cuentas ni analítica. La copia es un JSON que se baja desde Ajustes. Al cargarla, la app la valida campo por campo y descarta lo que no reconoce.
+Las metas se cambian tocando cada métrica. Las que no se ponen a mano salen de las otras: la masa muscular sale del índice músculo/óseo y la masa ósea; la adiposa es el peso meta menos el músculo, el hueso, la piel y la masa residual de la última medición; de ahí salen el índice adiposo/muscular y el IMC.
 
-Las calorías que se queman en cada entreno son aproximadas. Salen de los MET del Compendium of Physical Activities, multiplicados por el último peso cargado y por la duración.
+Los datos quedan en el `localStorage` del teléfono y nunca salen de ahí. No hay servidor, cuentas ni analítica. La copia es un JSON que se baja desde Ajustes. Al cargarla, la app la valida campo por campo y descarta lo que no reconoce. Los días que se cargaron en la versión anterior siguen en la copia aunque la app ya no los muestre.
 
 ## El plan cifrado
 

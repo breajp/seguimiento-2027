@@ -884,3 +884,11 @@ button { cursor: pointer; }
 .muestra.vos { width: 16px; height: 3px; border-radius: 2px; background: var(--brasa); }
 .muestra.objetivo { width: 16px; height: 0; border-radius: 0; background: none; border-top: 2px dashed var(--tinta-2); }
 .grafico-tarjeta > .enlace { align-self: flex-start; }
+
+/* Ideas de comidas */
+.segmentado.compacto button { padding: 6px 4px; font-size: 13.5px; }
+.ideas { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.ideas li { padding: 12px 0; border-top: 1px solid var(--linea); }
+.ideas li:first-child { padding-top: 2px; border-top: 0; }
+.ideas li:last-child { padding-bottom: 0; }
+.ideas .fila-sub { margin-top: 3px; line-height: 1.45; }

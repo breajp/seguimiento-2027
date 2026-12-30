@@ -25,6 +25,14 @@ const MOMENTOS = [
   ['cena', 'Cena'],
 ];
 
+// Así se agrupan las ideas de comidas. El desayuno y la merienda comparten opciones en el plan.
+const COMIDAS = [
+  ['desayuno', 'Desayuno', 'Desayuno y merienda'],
+  ['almuerzo', 'Almuerzo', 'Almuerzo'],
+  ['cena', 'Cena', 'Cena'],
+  ['snacks', 'Snacks', 'Entre comidas'],
+];
+
 const ESTADOS = {
   menu: { nombre: 'Lo del menú', enPlan: true },
   opcion: { nombre: 'Otra opción del plan', enPlan: true },
@@ -101,7 +109,6 @@ const METRICAS = {
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
-const DIAS_SEMANA = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 
 const ICONOS = {
   inicio: [{ c: [12, 12, 8.5] }, { c: [12, 12, 4.5] }, { c: [12, 12, 1] }],
@@ -282,7 +289,13 @@ function saneaPlan(p) {
     entreComidas: lista(p.entreComidas, 20).map((t) => txt(t, 160)).filter(Boolean),
     alimentos: lista(p.alimentos, 12).map((a) => (a && typeof a === 'object' ? { titulo: txt(a.titulo, 80), texto: txt(a.texto, 900) } : null)).filter((a) => a && a.titulo),
     recomendaciones: lista(p.recomendaciones, 20).map((t) => txt(t, 200)).filter(Boolean),
+    ideas: {},
   };
+  for (const [k] of COMIDAS) {
+    plan.ideas[k] = lista(p.ideas && p.ideas[k], 40)
+      .map((o) => (o && typeof o === 'object' ? { titulo: txt(o.titulo, 80), detalle: txt(o.detalle, 400) } : null))
+      .filter((o) => o && o.titulo);
+  }
   for (const [m] of MOMENTOS) {
     const hora = txt(p.horarios && p.horarios[m], 5);
     plan.horarios[m] = /^\d{1,2}:\d{2}$/.test(hora) ? hora : '';
@@ -525,15 +538,6 @@ function ritmo(esc) {
   return 'Al día';
 }
 
-function menuDe(f) {
-  const plan = datos.plan;
-  if (!plan || !plan.menu.length) return null;
-  const semanas = Math.floor(diasEntre(lunesDe(datos.objetivos.inicioMenu), lunesDe(f)) / 7);
-  const indice = ((semanas % plan.menu.length) + plan.menu.length) % plan.menu.length;
-  const dia = (deClave(f).getDay() + 6) % 7;
-  return { semana: indice + 1, dia, comidas: plan.menu[indice][dia] };
-}
-
 // ---------------------------------------------------------------------------
 // Plan cifrado: el link trae la clave en el fragmento, que nunca llega al servidor.
 // ---------------------------------------------------------------------------
@@ -616,7 +620,6 @@ async function cargarPlanConClave(clave) {
   aplicarPlan(await descifrarPlan(sobre, clave), sobre.iv);
   recordarClave(clave);
   estado.tab = 'inicio';
-  estado.semanaMenu = null;
   render({ arriba: true });
   avisar('Tu plan quedó guardado en este teléfono');
 }
@@ -669,7 +672,7 @@ function formularioLink(textoBoton) {
 // Estado de la vista
 // ---------------------------------------------------------------------------
 
-const estado = { tab: 'inicio', semanaMenu: null };
+const estado = { tab: 'inicio', comida: comidaDeLaHora() };
 const vista = document.getElementById('vista');
 const hoja = document.getElementById('hoja');
 const avisoEl = document.getElementById('aviso');
@@ -738,8 +741,8 @@ function medidor(valor, meta, etiqueta, pasado = false) {
     h('div', { class: `medidor-relleno${pasado ? ' pasado' : ''}`, style: { width: `${p * 100}%` } }));
 }
 
-function segmentado(opciones, actual, alElegir, etiqueta) {
-  return h('div', { class: 'segmentado', role: 'radiogroup', 'aria-label': etiqueta },
+function segmentado(opciones, actual, alElegir, etiqueta, clase = '') {
+  return h('div', { class: `segmentado ${clase}`.trim(), role: 'radiogroup', 'aria-label': etiqueta },
     opciones.map(([valor, texto]) => h('button', {
       type: 'button',
       role: 'radio',
@@ -895,53 +898,72 @@ function tarjetaMetricas() {
 // Vista Plan
 // ---------------------------------------------------------------------------
 
+function comidaDeLaHora() {
+  const hora = new Date().getHours();
+  if (hora < 11) return 'desayuno';
+  if (hora < 16) return 'almuerzo';
+  if (hora < 19) return 'desayuno';
+  return 'cena';
+}
+
+// Si el plan no trae ideas armadas, salen del menú y de las opciones, sin repetir.
+function ideasDe(plan, k) {
+  if (plan.ideas[k] && plan.ideas[k].length) return plan.ideas[k];
+  const delMenu = (momentos) => [...new Set(plan.menu.flat().flatMap((d) => momentos.map((m) => d[m])).filter(Boolean))].map((t) => ({ titulo: t, detalle: '' }));
+  if (k === 'snacks') return plan.entreComidas.map((t) => ({ titulo: t, detalle: '' }));
+  if (k === 'desayuno') return plan.opciones.desayuno.length ? plan.opciones.desayuno : delMenu(['desayuno', 'merienda']);
+  return delMenu([k]);
+}
+
+function listaIdeas(items) {
+  return h('ul', { class: 'ideas' }, items.map((o) => h('li', null,
+    h('p', { class: 'fila-titulo' }, o.titulo),
+    o.detalle && h('p', { class: 'fila-sub' }, o.detalle))));
+}
+
+function armadoDe(plan, k) {
+  if (k === 'snacks') return null;
+  const partes = [];
+  if (k === 'almuerzo' && plan.opciones.almuerzo.length) partes.push(h('p', { class: 'etiqueta' }, 'El carbohidrato, uno de estos'), listaIdeas(plan.opciones.almuerzo));
+  if (k === 'cena' && plan.opciones.cena.length) partes.push(listaIdeas(plan.opciones.cena));
+  if (plan.notas[k]) partes.push(h('p', { class: 'nota-plan' }, plan.notas[k]));
+  if (!partes.length) return null;
+  return h('section', { class: 'tarjeta', 'aria-label': 'Cómo armar el plato' }, h('h2', { class: 'tarjeta-titulo' }, 'Cómo armar el plato'), partes);
+}
+
 function vistaPlan() {
   const plan = datos.plan;
   if (!plan) {
     return h('div', { class: 'pantalla plan' },
-      h('header', { class: 'cabecera' }, h('div', { class: 'cabecera-texto' }, h('p', { class: 'sobre' }, 'Nutrición'), h('h1', { class: 'titulo' }, 'Plan'))),
+      h('header', { class: 'cabecera' }, h('div', { class: 'cabecera-texto' }, h('p', { class: 'sobre' }, 'Ideas del plan'), h('h1', { class: 'titulo' }, 'Comidas'))),
       h('section', { class: 'tarjeta vacia-plan formulario' },
         h('span', { class: 'disco' }, icono('candado')),
         h('h2', { class: 'tarjeta-titulo' }, 'Todavía no hay un plan en este teléfono'),
         h('p', { class: 'texto' }, 'El plan se abre con tu link personal. Copialo, pegalo acá y queda guardado en este teléfono.'),
         formularioLink('Abrir el plan')));
   }
-  const hoy = hoyClave();
-  const menuHoy = menuDe(hoy);
-  const semana = estado.semanaMenu || (menuHoy ? menuHoy.semana : 1);
-  const diaHoy = (deClave(hoy).getDay() + 6) % 7;
-  const esHoy = (i) => menuHoy && semana === menuHoy.semana && i === diaHoy;
+  const k = COMIDAS.some(([c]) => c === estado.comida) ? estado.comida : 'desayuno';
+  const titulo = COMIDAS.find(([c]) => c === k)[2];
+  const ideas = ideasDe(plan, k);
+  let cuando = plan.horarios[k] || '';
+  if (k === 'desayuno') cuando = [plan.horarios.desayuno, plan.horarios.merienda].filter(Boolean).join(' y ');
+  if (k === 'snacks') cuando = 'Si tenés hambre';
 
   return h('div', { class: 'pantalla plan' },
     h('header', { class: 'cabecera' }, h('div', { class: 'cabecera-texto' },
-      h('p', { class: 'sobre' }, 'Nutrición'),
-      h('h1', { class: 'titulo' }, 'Plan'),
-      h('p', { class: 'bajada' }, [plan.profesional, plan.desde && `plan del ${fechaConAnio(plan.desde)}`].filter(Boolean).join(', ')))),
-    h('section', { class: 'tarjeta', 'aria-label': 'Horarios' },
-      h('h2', { class: 'tarjeta-titulo' }, 'Horarios'),
-      h('div', { class: 'horarios' }, MOMENTOS.map(([m, nombre]) => h('div', { class: 'horario' },
-        h('span', { class: 'horario-hora' }, plan.horarios[m] || '·'),
-        h('span', { class: 'horario-nombre' }, nombre))))),
-    plan.menu.length > 0 && h('section', { class: 'tarjeta', 'aria-label': 'Menú semanal' },
-      h('div', { class: 'tarjeta-cab' }, h('h2', { class: 'tarjeta-titulo' }, 'Menú semanal'), menuHoy && h('span', { class: 'tarjeta-sub' }, `Esta semana toca la ${menuHoy.semana}`)),
-      plan.menu.length > 1 && segmentado(plan.menu.map((_, i) => [i + 1, `Semana ${i + 1}`]), semana, (k) => { estado.semanaMenu = k; render(); }, 'Semana del menú'),
-      h('div', { class: 'menu-dias' }, plan.menu[semana - 1].map((dia, i) => h('details', { class: 'menu-dia', open: esHoy(i) },
-        h('summary', null, h('span', null, DIAS_SEMANA[i]), esHoy(i) && h('span', { class: 'chip-hoy' }, 'Hoy')),
-        h('dl', { class: 'menu-lista' }, MOMENTOS.map(([m, nombre]) => [h('dt', null, nombre), h('dd', null, dia[m] || 'Libre dentro del plan')])))))),
-    MOMENTOS.filter(([m]) => m !== 'merienda' && plan.opciones[m].length).map(([m, nombre]) => h('section', { class: 'tarjeta', 'aria-label': `Opciones de ${nombre}` },
-      h('div', { class: 'tarjeta-cab' },
-        h('h2', { class: 'tarjeta-titulo' }, m === 'desayuno' ? 'Desayuno y merienda' : nombre),
-        h('span', { class: 'tarjeta-sub' }, m === 'desayuno' ? [plan.horarios.desayuno, plan.horarios.merienda].filter(Boolean).join(' y ') : plan.horarios[m])),
-      h('ol', { class: 'opciones' }, plan.opciones[m].map((o) => h('li', null, h('p', { class: 'fila-titulo' }, o.titulo), h('p', { class: 'fila-sub' }, o.detalle)))),
-      plan.notas[m] && h('p', { class: 'nota-plan' }, plan.notas[m]))),
-    plan.entreComidas.length > 0 && h('section', { class: 'tarjeta', 'aria-label': 'Entre comidas' },
-      h('h2', { class: 'tarjeta-titulo' }, 'Entre comidas, si tenés hambre'),
-      h('ul', { class: 'lista-simple' }, plan.entreComidas.map((t) => h('li', null, t)))),
+      h('p', { class: 'sobre' }, 'Ideas del plan'),
+      h('h1', { class: 'titulo' }, 'Comidas'),
+      h('p', { class: 'bajada' }, plan.profesional ? `Todas entran en el plan de ${plan.profesional}` : 'Todas entran en tu plan'))),
+    segmentado(COMIDAS.map(([c, corto]) => [c, corto]), k, (c) => { estado.comida = c; render(); }, 'Comida', 'compacto'),
+    h('section', { class: 'tarjeta', 'aria-label': titulo },
+      h('div', { class: 'tarjeta-cab' }, h('h2', { class: 'tarjeta-titulo' }, titulo), cuando && h('span', { class: 'tarjeta-sub' }, cuando)),
+      ideas.length ? listaIdeas(ideas) : h('p', { class: 'vacio' }, 'El plan no trae ideas para esta comida.')),
+    armadoDe(plan, k),
     plan.alimentos.map((a) => h('details', { class: 'tarjeta tabla-detalle' },
       h('summary', null, a.titulo),
       h('p', { class: 'texto' }, a.texto))),
-    plan.recomendaciones.length > 0 && h('section', { class: 'tarjeta', 'aria-label': 'Recomendaciones' },
-      h('h2', { class: 'tarjeta-titulo' }, 'Recomendaciones'),
+    plan.recomendaciones.length > 0 && h('details', { class: 'tarjeta tabla-detalle' },
+      h('summary', null, 'Recomendaciones'),
       h('ul', { class: 'lista-simple' }, plan.recomendaciones.map((t) => h('li', null, t)))));
 }
 
@@ -1272,17 +1294,8 @@ function hojaMedicion() {
 // ---------------------------------------------------------------------------
 
 function vistaAjustes() {
-  const cambiarObjetivo = (clave, valor) => {
-    datos.objetivos[clave] = valor;
-    datos.objetivos = saneaObjetivos(datos.objetivos);
-    guardar();
-    render();
-    avisar('Guardado');
-  };
-
   const instalada = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const archivo = h('input', { type: 'file', accept: '.json,application/json', class: 'oculto', onchange: importar });
-  const menuHoy = menuDe(hoyClave());
 
   return h('div', { class: 'pantalla ajustes' },
     h('header', { class: 'cabecera' }, h('div', { class: 'cabecera-texto' }, h('p', { class: 'sobre' }, 'Plan y datos'), h('h1', { class: 'titulo' }, 'Ajustes'))),
@@ -1292,12 +1305,6 @@ function vistaAjustes() {
       datos.plan
         ? [
           h('p', { class: 'texto' }, [datos.plan.profesional, datos.plan.desde && `Plan del ${fechaConAnio(datos.plan.desde)}`].filter(Boolean).join('. ')),
-          menuHoy && datos.plan.menu.length > 1 && [
-            h('p', { class: 'etiqueta' }, 'Esta semana del menú toca'),
-            segmentado(datos.plan.menu.map((_, i) => [i + 1, `Semana ${i + 1}`]), menuHoy.semana, (k) => {
-              if (k !== menuHoy.semana) cambiarObjetivo('inicioMenu', sumarDias(lunesDe(datos.objetivos.inicioMenu), 7 * (menuHoy.semana - k)));
-            }, 'Semana del menú'),
-          ],
           h('details', { class: 'tabla-detalle' }, h('summary', null, 'Cargar un plan nuevo'), h('div', { class: 'hoja-contenido formulario plegado' }, formularioLink('Cargar el plan'))),
         ]
         : [h('p', { class: 'texto' }, 'Pegá tu link personal para cargar el plan y las mediciones.'), formularioLink('Abrir el plan')]),

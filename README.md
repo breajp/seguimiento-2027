@@ -10,8 +10,8 @@ No se registran entrenos, comidas ni agua. El peso se anota cada vez que hay un 
 
 - **Inicio** arranca con el objetivo principal partido en doce escalones iguales, uno por mes, con la meta del mes y si vas al día. Debajo muestra cada métrica con su valor, la meta del mes y la de diciembre, y si ya se cargó la medición del mes.
 - **Evolución** grafica cada métrica mes a mes: tu línea y, punteada, la del objetivo, que va del arranque a la meta de diciembre. Abajo están los datos de la última medición: índices, perímetros, pliegues y las cinco masas, con la tabla de todas.
-- **Plan** muestra los horarios, el menú de las dos semanas con el día de hoy marcado, las opciones de cada comida, qué comer entre comidas, las listas de alimentos y las recomendaciones.
-- **Ajustes** carga el plan con el link, elige qué semana del menú toca y baja o carga una copia de los datos.
+- **Comidas** junta ideas que entran en el plan, sin repetir, para desayuno y merienda, almuerzo, cena y entre comidas. Abre en la comida que toca según la hora. Debajo dice cómo armar el plato y lista los alimentos que entran. Las ideas van en `ideas` del plan cifrado; si un plan no las trae, salen del menú y de las opciones.
+- **Ajustes** carga el plan con el link y baja o carga una copia de los datos.
 
 Las metas se cambian tocando cada métrica. Las que no se ponen a mano salen de las otras: la masa muscular sale del índice músculo/óseo y la masa ósea; la adiposa es el peso meta menos el músculo, el hueso, la piel y la masa residual de la última medición; de ahí salen el índice adiposo/muscular y el IMC.
 

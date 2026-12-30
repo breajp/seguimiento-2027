@@ -1220,9 +1220,37 @@ function marcasEje(lo, hi) {
 }
 
 // Trece columnas: el arranque y el cierre de cada mes. La línea punteada es el objetivo repartido en doce.
+// Curva suave que pasa por cada punto sin pasarse de largo entre uno y otro.
+function curvaSuave(pts) {
+  const f = (n) => n.toFixed(1);
+  const n = pts.length;
+  if (n < 2) return '';
+  const dx = [];
+  const m = [];
+  for (let i = 0; i < n - 1; i++) {
+    dx[i] = pts[i + 1][0] - pts[i][0];
+    m[i] = (pts[i + 1][1] - pts[i][1]) / dx[i];
+  }
+  const t = [m[0]];
+  for (let i = 1; i < n - 1; i++) {
+    t[i] = m[i - 1] * m[i] <= 0 ? 0 : (3 * (dx[i - 1] + dx[i])) / ((2 * dx[i] + dx[i - 1]) / m[i - 1] + (dx[i] + 2 * dx[i - 1]) / m[i]);
+  }
+  t[n - 1] = m[n - 2];
+  let d = `M${f(pts[0][0])},${f(pts[0][1])}`;
+  for (let i = 0; i < n - 1; i++) {
+    const [x0, y0] = pts[i];
+    const [x1, y1] = pts[i + 1];
+    const tercio = dx[i] / 3;
+    d += `C${f(x0 + tercio)},${f(y0 + t[i] * tercio)} ${f(x1 - tercio)},${f(y1 - t[i + 1] * tercio)} ${f(x1)},${f(y1)}`;
+  }
+  return d;
+}
+
+let graficosDibujados = 0;
+
 function graficoMensual(e, esc, puntos, ancho) {
-  const alto = 170;
-  const m = { arriba: 12, abajo: 24, izq: 42, der: 12 };
+  const alto = 180;
+  const m = { arriba: 14, abajo: 24, izq: 34, der: 10 };
   const nombre = METRICAS[e.k].nombre;
   const objetivo = (i) => (i === 0 ? e.inicio.valor : esc.metas[i - 1]);
   const valores = puntos.map((p) => p.valor).concat(esc ? [e.inicio.valor, ...esc.metas] : []);
@@ -1236,38 +1264,53 @@ function graficoMensual(e, esc, puntos, ancho) {
   hi = eje.valores[eje.valores.length - 1];
   const pw = ancho - m.izq - m.der;
   const ph = alto - m.arriba - m.abajo;
+  const piso = m.arriba + ph;
   const x = (i) => m.izq + (i / 12) * pw;
   const y = (v) => m.arriba + ph - ((v - lo) / (hi - lo)) * ph;
   const cont = h('div', { class: 'grafico' });
   const tip = burbuja(cont);
   const resumen = esc ? `${nombre}: arrancaste en ${fmtMetrica(e.k, e.inicio.valor)}, hoy ${fmtMetrica(e.k, e.actual.valor)}, meta ${fmtMetrica(e.k, e.meta)} en octubre` : `${nombre}: hoy ${fmtMetrica(e.k, e.actual.valor)}`;
   const g = s('svg', { width: ancho, height: alto, viewBox: `0 0 ${ancho} ${alto}`, class: 'svg-grafico', role: 'img', 'aria-label': resumen });
-  for (const v of eje.valores) {
-    g.append(s('line', { x1: m.izq, x2: ancho - m.der, y1: y(v), y2: y(v), class: v === lo ? 'eje' : 'grilla' }));
-    g.append(s('text', { x: m.izq - 8, y: y(v) + 4, class: 'eje-texto', 'text-anchor': 'end' }, eje.formato.format(v)));
-  }
+  const id = `relleno-${++graficosDibujados}`;
+  g.append(s('defs', null, s('linearGradient', { id, x1: 0, y1: 0, x2: 0, y2: 1 },
+    s('stop', { offset: '0', class: 'relleno-alto' }),
+    s('stop', { offset: '1', class: 'relleno-bajo' }))));
+  // Sin grilla: solo los valores del eje, apenas marcados.
+  for (const v of eje.valores) g.append(s('text', { x: m.izq - 8, y: y(v) + 4, class: 'eje-texto', 'text-anchor': 'end' }, eje.formato.format(v)));
   const mesInicio = MESES_CORTOS[deClave(e.inicio.k).getMonth()];
   [[0, mesInicio], [3, 'mar'], [6, 'jun'], [9, 'sep'], [12, 'dic']].forEach(([i, t]) => {
     g.append(s('text', { x: x(i), y: alto - 6, class: 'eje-texto', 'text-anchor': i === 0 ? 'start' : i === 12 ? 'end' : 'middle' }, t));
   });
   if (esc) {
-    g.append(s('path', { d: Array.from({ length: 13 }, (_, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(objetivo(i)).toFixed(1)}`).join(''), class: 'linea-objetivo' }));
-    g.append(s('circle', { cx: x(esc.mes + 1), cy: y(esc.metaMes), r: 4, class: 'punto-meta' }));
+    g.append(s('path', { d: curvaSuave(Array.from({ length: 13 }, (_, i) => [x(i), y(objetivo(i))])), class: 'linea-objetivo' }));
+    g.append(s('circle', { cx: x(esc.mes + 1), cy: y(esc.metaMes), r: 3.5, class: 'punto-meta' }));
   }
-  if (puntos.length > 1) g.append(s('path', { d: puntos.map((p, i) => `${i ? 'L' : 'M'}${x(p.i).toFixed(1)},${y(p.valor).toFixed(1)}`).join(''), class: 'linea' }));
-  for (const p of puntos) g.append(s('circle', { cx: x(p.i), cy: y(p.valor), r: p === puntos[puntos.length - 1] ? 5 : 3.5, class: 'punto' }));
+  const pts = puntos.map((p) => [x(p.i), y(p.valor)]);
+  if (pts.length > 1) {
+    const linea = curvaSuave(pts);
+    g.append(s('path', { d: `${linea}L${pts[pts.length - 1][0].toFixed(1)},${piso}L${pts[0][0].toFixed(1)},${piso}Z`, class: 'area', fill: `url(#${id})` }));
+    g.append(s('path', { d: linea, class: 'linea' }));
+  }
+  const [ux, uy] = pts[pts.length - 1];
+  g.append(s('circle', { cx: ux, cy: uy, r: 10, class: 'punto-halo' }));
+  g.append(s('circle', { cx: ux, cy: uy, r: 5, class: 'punto-hueco' }));
 
-  const cruz = s('line', { y1: m.arriba, y2: m.arriba + ph, class: 'cruz', visibility: 'hidden' });
-  g.append(cruz);
+  // Al tocar, una guía baja desde el valor y un círculo hueco lo marca.
+  const guia = s('line', { y2: piso, class: 'cruz', visibility: 'hidden' });
+  const foco = s('circle', { r: 5.5, class: 'punto-hueco foco', visibility: 'hidden' });
+  g.append(guia, foco);
   const nombreColumna = (i) => (i === 0 ? `Arranque, ${fechaCorta(e.inicio.k)}` : mayuscula(MESES[i - 1]));
   const marcar = (i) => {
     const p = puntos.find((q) => q.i === i);
     const meta = esc ? objetivo(i) : null;
-    cruz.setAttribute('x1', x(i)); cruz.setAttribute('x2', x(i)); cruz.setAttribute('visibility', 'visible');
     const fila = [nombreColumna(i), meta != null && i > 0 && `objetivo ${fmtMetrica(e.k, esc.metas[i - 1])}`].filter(Boolean).join(', ');
-    if (p) tip.mostrar(x(i), y(p.valor), fmtMetrica(e.k, p.valor), fila);
-    else if (meta != null) tip.mostrar(x(i), y(meta), 'Sin medición', fila);
-    else tip.ocultar();
+    const valor = p ? p.valor : meta;
+    if (valor == null) { ocultar(); return; }
+    const cy = y(valor);
+    guia.setAttribute('x1', x(i)); guia.setAttribute('x2', x(i)); guia.setAttribute('y1', cy); guia.setAttribute('visibility', 'visible');
+    foco.setAttribute('cx', x(i)); foco.setAttribute('cy', cy); foco.setAttribute('visibility', 'visible');
+    foco.classList.toggle('sin-dato', !p);
+    tip.mostrar(x(i), cy, p ? fmtMetrica(e.k, p.valor) : 'Sin medición', fila);
   };
   const capa = s('rect', { x: m.izq - 10, y: 0, width: pw + 20, height: alto, class: 'golpe', tabindex: 0, 'aria-label': `${nombre}, mes a mes` });
   let indice = puntos[puntos.length - 1].i;
@@ -1277,7 +1320,7 @@ function graficoMensual(e, esc, puntos, ancho) {
     indice = Math.max(0, Math.min(12, Math.round(((px - m.izq) / pw) * 12)));
     marcar(indice);
   };
-  const ocultar = () => { cruz.setAttribute('visibility', 'hidden'); tip.ocultar(); };
+  function ocultar() { guia.setAttribute('visibility', 'hidden'); foco.setAttribute('visibility', 'hidden'); tip.ocultar(); }
   capa.addEventListener('pointermove', cercano);
   capa.addEventListener('pointerdown', cercano);
   capa.addEventListener('focus', () => marcar(indice));

@@ -103,7 +103,8 @@ const METRICAS = {
   brazoFlex: { nombre: 'Bíceps', unidad: 'cm', dec: 1, min: 20, max: 60, detalle: 'Brazo flexionado en tensión' },
   cintura: { nombre: 'Cintura', unidad: 'cm', dec: 1, min: 50, max: 150 },
   icc: { nombre: 'Índice cintura/cadera', corto: 'Cintura/cadera', unidad: '', dec: 2, min: 0.5, max: 1.5 },
-  osea: { nombre: 'Masa ósea', unidad: 'kg', dec: 1, min: 3, max: 25 },
+  // En un adulto la masa ósea sale de la talla y del ancho de los huesos, que no cambian. No lleva meta.
+  osea: { nombre: 'Masa ósea', unidad: 'kg', dec: 1, min: 3, max: 25, fija: true },
 };
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -333,7 +334,7 @@ function saneaPlan(p) {
   plan.mediciones = lista(p.mediciones, 50).map(saneaMedicion).filter(Boolean);
   plan.metas = saneaMetas(p.metas);
   plan.quitarMetas = p.metas && typeof p.metas === 'object' ? Object.keys(METRICAS).filter((k) => p.metas[k] === null) : [];
-  plan.principal = METRICAS[p.principal] ? p.principal : null;
+  plan.principal = METRICAS[p.principal] && !METRICAS[p.principal].fija ? p.principal : null;
   return plan;
 }
 
@@ -350,7 +351,7 @@ function saneaObjetivos(ob) {
     sueno: num(o.sueno, 4, 12, 1) ?? OBJETIVOS_BASE.sueno,
     inicioMenu: esFecha(o.inicioMenu) ? o.inicioMenu : OBJETIVOS_BASE.inicioMenu,
     metas: saneaMetas(o.metas),
-    principal: METRICAS[o.principal] ? o.principal : 'imc',
+    principal: METRICAS[o.principal] && !METRICAS[o.principal].fija ? o.principal : 'imc',
   };
   if (r.frutasMax < r.frutasMin) r.frutasMax = r.frutasMin;
   // La versión 2 guardaba la meta de peso aparte.
@@ -365,6 +366,7 @@ function saneaMetas(m) {
   const fuente = m && typeof m === 'object' && !Array.isArray(m) ? m : {};
   const r = {};
   for (const [k, d] of Object.entries(METRICAS)) {
+    if (d.fija) continue;
     const v = num(fuente[k], d.min, d.max, d.dec);
     if (v != null) r[k] = v;
   }
@@ -477,6 +479,7 @@ function serieMetrica(k) {
 // Las metas que no se pusieron a mano salen de las otras. El hueso, la piel y la masa
 // residual quedan como en la última medición, así que la grasa es lo que sobra del peso.
 function metaDe(k) {
+  if (METRICAS[k].fija) return null;
   const metas = datos.objetivos.metas;
   if (metas[k] != null) return { valor: metas[k], derivada: false };
   const ultimaCon = (...campos) => [...datos.mediciones].reverse().find((x) => campos.every((c) => x[c] != null));
@@ -904,6 +907,12 @@ function tarjetaMetricas() {
     h('div', { class: 'metricas' }, estados.map((e) => {
       const def = METRICAS[e.k];
       const esc = escalones(e);
+      if (def.fija) {
+        return h('div', { class: 'metrica fija' },
+          h('span', { class: 'etiqueta' }, def.corto || def.nombre),
+          h('span', { class: 'metrica-valor' }, fmtMetrica(e.k, e.actual.valor)),
+          h('span', { class: 'metrica-pie' }, 'No cambia, es la base del índice'));
+      }
       return h('button', { type: 'button', class: 'metrica', onclick: () => hojaMeta(e.k) },
         // La barra deja cortar el nombre ahí y no a mitad de palabra.
         h('span', { class: 'etiqueta' }, (def.corto || def.nombre).replace('/', '/\u200b')),
@@ -1027,7 +1036,7 @@ function vistaPlan() {
 function vistaEvolucion() {
   const o = datos.objetivos;
   const ancho = Math.max(240, Math.round(vista.clientWidth - 40 - 38));
-  const estados = Object.keys(METRICAS).map(estadoMetrica).filter(Boolean)
+  const estados = Object.keys(METRICAS).filter((k) => !METRICAS[k].fija).map(estadoMetrica).filter(Boolean)
     .sort((a, b) => (b.k === o.principal) - (a.k === o.principal) || (b.meta != null) - (a.meta != null));
   return h('div', { class: 'pantalla evolucion' },
     h('header', { class: 'cabecera' }, h('div', { class: 'cabecera-texto' },

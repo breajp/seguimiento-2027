@@ -484,12 +484,13 @@ function estadoMetrica(k) {
   return { k, inicio, actual, meta: md ? md.valor : null, derivada: md ? md.derivada : false, origen: md ? md.origen : null };
 }
 
-// El camino a la meta se parte en doce escalones iguales, uno por cada mes del año.
-// Cuánto del camino a la meta tiene que estar hecho al cerrar cada mes. Enero arranca un poco peor,
-// de febrero a octubre se mejora parejo hasta la meta y en noviembre y diciembre se cede un poco.
+// Cuánto del camino a la meta tiene que estar hecho al cerrar cada mes. La meta es la de diciembre.
+// Enero arranca un poco peor, de febrero a octubre se mejora parejo hasta pasarla un 10 % del camino,
+// y en noviembre y diciembre se cede un poco para cerrar el año justo en la meta.
 const MES_PICO = 9;
-const CURVA = [-0.05, ...Array.from({ length: MES_PICO }, (_, i) => -0.05 + (1.05 * (i + 1)) / MES_PICO), 0.95, 0.9];
-const TEXTO_CURVA = 'Enero arranca un poco peor, de febrero a octubre mejora hasta la meta y en noviembre y diciembre cede un poco.';
+const PICO = 1.1;
+const CURVA = [-0.05, ...Array.from({ length: MES_PICO }, (_, i) => -0.05 + ((PICO + 0.05) * (i + 1)) / MES_PICO), 1.05, 1];
+const TEXTO_CURVA = 'Enero arranca un poco peor, de febrero a octubre mejora hasta pasar la meta y en noviembre y diciembre cede un poco para cerrar el año en la meta.';
 
 function escalones(e) {
   if (!e || e.meta == null) return null;
@@ -894,7 +895,7 @@ function tarjetaObjetivo() {
     h('div', { class: 'tarjeta-cab' }, h('p', { class: 'etiqueta' }, 'Tu objetivo'), h('span', { class: 'tarjeta-sub' }, def.nombre)),
     h('div', { class: 'heroe' },
       h('span', { class: 'heroe-num' }, fmtMetrica(e.k, e.actual.valor, false)),
-      h('span', { class: 'heroe-de' }, e.meta != null ? `meta de ${fmtMetrica(e.k, e.meta)} para octubre${equivale}` : (def.unidad || 'hoy'))),
+      h('span', { class: 'heroe-de' }, e.meta != null ? `meta de ${fmtMetrica(e.k, e.meta)} para diciembre${equivale}` : (def.unidad || 'hoy'))),
     esc
       ? [
         tiraEscalones(esc),
@@ -948,8 +949,8 @@ function tarjetaMetricas() {
         esc
           ? [
             tiraMini(esc),
-            esc.mes !== MES_PICO && h('span', { class: 'metrica-pie' }, `${mayuscula(MESES[esc.mes])}: ${fmtMetrica(e.k, esc.metaMes, false)}`),
-            h('span', { class: 'metrica-pie' }, `Octubre: ${fmtMetrica(e.k, e.meta, false)}`),
+            esc.mes !== 11 && h('span', { class: 'metrica-pie' }, `${mayuscula(MESES[esc.mes])}: ${fmtMetrica(e.k, esc.metaMes, false)}`),
+            h('span', { class: 'metrica-pie' }, `Diciembre: ${fmtMetrica(e.k, e.meta, false)}`),
           ]
           : h('span', { class: 'metrica-pie poner' }, 'Poner meta'));
     })),
@@ -1189,7 +1190,7 @@ function tarjetaEvolucion(e, ancho) {
     graficoMensual(e, esc, puntosMensuales(e), ancho),
     h('div', { class: 'leyenda' },
       h('span', { class: 'leyenda-item' }, h('span', { class: 'muestra vos' }), 'Vos'),
-      esc && h('span', { class: 'leyenda-item' }, h('span', { class: 'muestra objetivo' }), `Objetivo, ${fmtMetrica(e.k, e.meta)} en octubre`)),
+      esc && h('span', { class: 'leyenda-item' }, h('span', { class: 'muestra objetivo' }), `Objetivo, ${fmtMetrica(e.k, e.meta)} en diciembre`)),
     h('button', { type: 'button', class: 'enlace chico', onclick: () => hojaMeta(e.k) }, esc ? 'Ver mes a mes' : 'Poner meta'));
 }
 
@@ -1254,7 +1255,7 @@ function graficoMensual(e, esc, puntos, ancho) {
   const y = (v) => m.arriba + ph - ((v - lo) / (hi - lo)) * ph;
   const cont = h('div', { class: 'grafico' });
   const tip = burbuja(cont);
-  const resumen = esc ? `${nombre}: arrancaste en ${fmtMetrica(e.k, e.inicio.valor)}, hoy ${fmtMetrica(e.k, e.actual.valor)}, meta ${fmtMetrica(e.k, e.meta)} en octubre` : `${nombre}: hoy ${fmtMetrica(e.k, e.actual.valor)}`;
+  const resumen = esc ? `${nombre}: arrancaste en ${fmtMetrica(e.k, e.inicio.valor)}, hoy ${fmtMetrica(e.k, e.actual.valor)}, meta ${fmtMetrica(e.k, e.meta)} en diciembre` : `${nombre}: hoy ${fmtMetrica(e.k, e.actual.valor)}`;
   const g = s('svg', { width: ancho, height: alto, viewBox: `0 0 ${ancho} ${alto}`, class: 'svg-grafico', role: 'img', 'aria-label': resumen });
   const id = `relleno-${++graficosDibujados}`;
   g.append(s('defs', null, s('linearGradient', { id, x1: 0, y1: 0, x2: 0, y2: 1 },
@@ -1383,7 +1384,7 @@ function hojaMeta(k) {
           esc.cierres[i] === 'sin' && h('span', { class: 'medida-dif' }, '  Sin medición')),
       ])),
     ],
-    campo('Meta para octubre', h('input', {
+    campo('Meta para diciembre', h('input', {
       type: 'text', inputmode: 'decimal', class: 'campo-input', autocomplete: 'off', value: texto,
       oninput: (ev) => { texto = ev.target.value; error.textContent = ''; pintarEquivalencia(); },
     }), def.unidad),

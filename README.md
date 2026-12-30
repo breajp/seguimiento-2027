@@ -50,7 +50,8 @@ Imprime una clave nueva. Para mantener la anterior, y que el link de siempre sig
 - `styles.css`: el diseño, con los dos temas en variables.
 - `tema.js`: pone el tema antes de pintar la página, para que no parpadee.
 - `plan.cifrado.json`: el plan de nutrición cifrado.
-- `herramientas/cifrar-plan.mjs`: cifra el plan.
+- `herramientas/cifrar-plan.mjs` y `herramientas/descifrar-plan.mjs`: cifran y descifran el plan.
+- `AGENTS.md`: el contexto y las reglas para un agente que trabaje en el repo.
 - `sw.js`: guarda la app para que abra sin conexión. Pide siempre la red primero, así cada versión nueva llega sola. Si llega una versión con una hoja abierta, la app recarga recién al cerrarla.
 - `manifest.webmanifest` e `icons/`: para instalarla en la pantalla de inicio.
 

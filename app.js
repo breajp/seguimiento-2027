@@ -1071,18 +1071,19 @@ function campo(etiqueta, input, sufijo) {
 
 function vistaInicio() {
   const hoy = hoyClave();
-  let sobre;
+  // El momento del año va abajo de la fecha, sin una etiqueta aparte arriba del título.
+  let momento;
   if (hoy < `${ANIO}-01-01`) {
     const faltan = diasEntre(hoy, `${ANIO}-01-01`);
-    sobre = faltan === 1 ? `Falta 1 día para ${ANIO}` : `Faltan ${faltan} días para ${ANIO}`;
-  } else if (hoy.startsWith(`${ANIO}-`)) sobre = `Mes ${deClave(hoy).getMonth() + 1} de 12`;
-  else sobre = `${ANIO} terminó`;
+    momento = faltan === 1 ? `falta 1 día para ${ANIO}` : `faltan ${faltan} días para ${ANIO}`;
+  } else if (hoy.startsWith(`${ANIO}-`)) momento = `mes ${deClave(hoy).getMonth() + 1} de 12`;
+  else momento = `${ANIO} terminó`;
   return h('div', { class: 'pantalla inicio' },
     h('header', { class: 'cabecera' },
       h('div', { class: 'cabecera-texto' },
-        h('p', { class: 'sobre' }, sobre),
         h('h1', { class: 'titulo' }, String(ANIO)),
-        h('p', { class: 'bajada' }, mayuscula(fechaLarga(hoy)))),
+        h('p', { class: 'bajada' }, mayuscula(fechaLarga(hoy))),
+        h('p', { class: 'bajada bajada-pegada' }, mayuscula(momento))),
       !esEspejo() && h('div', { class: 'cabecera-botones' },
         h('button', { type: 'button', class: 'boton boton-chico boton-principal', onclick: hojaPeso }, icono('mas'), 'Anotar peso'))),
     esEspejo() && h('p', { class: 'fila-sub nota-espejo' }, `Se actualiza solo con lo que se carga en el otro teléfono. Último cambio el ${momentoCorto(datos.espejo.actualizado)}.`),
@@ -1319,7 +1320,7 @@ function vistaPlan() {
   const plan = datos.plan;
   if (!plan) {
     return h('div', { class: 'pantalla plan' },
-      h('header', { class: 'cabecera' }, h('div', { class: 'cabecera-texto' }, h('p', { class: 'sobre' }, 'Ideas del plan'), h('h1', { class: 'titulo' }, 'Comidas'))),
+      h('header', { class: 'cabecera' }, h('div', { class: 'cabecera-texto' }, h('h1', { class: 'titulo' }, 'Comidas'))),
       h('section', { class: 'tarjeta vacia-plan formulario' },
         h('span', { class: 'disco' }, icono('candado')),
         h('h2', { class: 'tarjeta-titulo' }, 'Todavía no hay un plan en este teléfono'),
@@ -1335,7 +1336,6 @@ function vistaPlan() {
 
   return h('div', { class: 'pantalla plan' },
     h('header', { class: 'cabecera' }, h('div', { class: 'cabecera-texto' },
-      h('p', { class: 'sobre' }, 'Ideas del plan'),
       h('h1', { class: 'titulo' }, 'Comidas'),
       h('p', { class: 'bajada' }, plan.profesional ? `Todas entran en el plan de ${plan.profesional}` : 'Todas entran en tu plan'))),
     segmentado(COMIDAS.map(([c, corto]) => [c, corto]), k, (c) => { estado.comida = c; render(); }, 'Comida', 'compacto'),
@@ -1367,9 +1367,8 @@ function vistaEvolucion() {
     .sort((a, b) => (b.k === o.principal) - (a.k === o.principal) || (b.meta != null) - (a.meta != null));
   return h('div', { class: 'pantalla evolucion' },
     h('header', { class: 'cabecera' }, h('div', { class: 'cabecera-texto' },
-      h('p', { class: 'sobre' }, 'Mes a mes'),
       h('h1', { class: 'titulo' }, 'Evolución'),
-      h('p', { class: 'bajada' }, 'Tu línea contra la del objetivo'))),
+      h('p', { class: 'bajada' }, 'Mes a mes, tu línea contra la del objetivo'))),
     estados.length
       ? estados.map((e) => tarjetaEvolucion(e, ancho))
       : h('p', { class: 'vacio' }, 'Cuando cargues una medición, acá vas a ver cómo cambia cada mes.'),
@@ -1883,7 +1882,7 @@ function vistaAjustes() {
   const archivo = h('input', { type: 'file', accept: '.json,application/json', class: 'oculto', onchange: importar });
 
   return h('div', { class: 'pantalla ajustes' },
-    h('header', { class: 'cabecera' }, h('div', { class: 'cabecera-texto' }, h('p', { class: 'sobre' }, 'Plan y datos'), h('h1', { class: 'titulo' }, 'Ajustes'))),
+    h('header', { class: 'cabecera' }, h('div', { class: 'cabecera-texto' }, h('h1', { class: 'titulo' }, 'Ajustes'))),
     h('p', { class: 'fila-sub' }, 'Las metas se cambian tocando cada métrica en Inicio o en Evolución.'),
     h('section', { class: 'tarjeta formulario', 'aria-label': 'Plan' },
       h('h2', { class: 'tarjeta-titulo' }, 'Plan'),

@@ -1,6 +1,6 @@
 // Guarda la app para que abra sin conexión. Siempre intenta la red primero,
 // así cada versión nueva llega sola.
-const CACHE = 'seguimiento-2027-v21';
+const CACHE = 'seguimiento-2027-v22';
 // Las fotos van en un cache aparte que no se borra con cada versión: cada una tiene un nombre propio y no cambia.
 const FOTOS = 'seguimiento-2027-fotos';
 const ARCHIVOS = [

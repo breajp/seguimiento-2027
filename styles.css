@@ -309,7 +309,7 @@ button { cursor: pointer; }
 .boton-principal .icono { stroke-width: 2; }
 .boton-peligro { background: none; border-color: transparent; color: var(--peligro); min-height: 44px; }
 a.boton { text-decoration: none; }
-.boton-chico { width: auto; min-height: 40px; padding: 8px 16px; font-size: 14.5px; border-radius: 12px; flex: none; }
+.boton-chico { width: auto; min-height: 44px; padding: 8px 16px; font-size: 14.5px; border-radius: 12px; flex: none; }
 
 /* Comidas */
 .comidas { display: flex; flex-direction: column; }
@@ -510,8 +510,10 @@ a.boton { text-decoration: none; }
   display: flex;
   align-items: center;
   gap: 14px;
+  /* Con left al 50 % el ancho disponible era la mitad de la pantalla y el aviso se partía en tres renglones. */
+  width: max-content;
   max-width: calc(100% - 32px);
-  padding: 10px 10px 10px 16px;
+  padding: 6px 6px 6px 16px;
   border: 1px solid var(--linea-fuerte);
   border-radius: 16px;
   background: var(--flotante);
@@ -526,8 +528,8 @@ a.boton { text-decoration: none; }
   transition: opacity 0.25s, transform 0.3s var(--curva);
 }
 .aviso.visible { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
-.aviso:not(:has(button)) { padding-right: 16px; }
-.aviso-boton { min-height: 36px; padding: 6px 12px; border: 0; border-radius: 10px; background: var(--sup-1); color: var(--brasa-clara); font-size: 14px; font-weight: 500; }
+.aviso:not(:has(button)) { padding: 11px 16px; }
+.aviso-boton { min-height: 44px; padding: 6px 14px; border: 0; border-radius: 10px; background: var(--sup-1); color: var(--brasa-clara); font-size: 14px; font-weight: 500; }
 
 /* Año */
 

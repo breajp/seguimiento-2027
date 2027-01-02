@@ -989,21 +989,28 @@ const estado = { tab: 'inicio', comida: comidaDeLaHora() };
 const vista = document.getElementById('vista');
 const hoja = document.getElementById('hoja');
 const avisoEl = document.getElementById('aviso');
+const navEl = document.querySelector('.nav');
 
 function render(opciones = {}) {
   const y = window.scrollY;
   const vistas = { inicio: vistaInicio, evolucion: vistaEvolucion, plan: vistaPlan, ajustes: vistaAjustes };
   vista.replaceChildren(vistas[estado.tab]());
-  for (const b of document.querySelectorAll('.nav-boton')) {
-    if (b.dataset.tab === estado.tab) b.setAttribute('aria-current', 'page');
-    else b.removeAttribute('aria-current');
-  }
+  // Al cambiar de pestaña la pantalla nueva entra con un fundido corto. Con datos nuevos se redibuja quieta.
+  if (opciones.entrar && vista.firstElementChild) vista.firstElementChild.classList.add('entrando');
+  [...document.querySelectorAll('.nav-boton')].forEach((b, i) => {
+    if (b.dataset.tab === estado.tab) {
+      b.setAttribute('aria-current', 'page');
+      // La marca del menú se desliza hasta la pestaña actual.
+      navEl.style.setProperty('--pestana', String(i));
+    } else b.removeAttribute('aria-current');
+  });
   window.scrollTo(0, opciones.arriba ? 0 : y);
 }
 
 function irA(tab) {
+  const cambia = tab !== estado.tab;
   estado.tab = tab;
-  render({ arriba: true });
+  render({ arriba: true, entrar: cambia });
 }
 
 // ---------------------------------------------------------------------------
@@ -1029,7 +1036,10 @@ function abrirHoja(titulo, contenido, sub) {
         h('div', null, sub && h('p', { class: 'sobre' }, sub), h('h2', { class: 'hoja-titulo' }, titulo)),
         h('button', { type: 'button', class: 'boton-icono', 'aria-label': 'Cerrar', onclick: cerrarHoja }, icono('cruz'))),
       contenido));
-  if (!hoja.open) hoja.showModal();
+  if (!hoja.open) {
+    hoja.style.transform = '';
+    hoja.showModal();
+  }
 }
 
 function cerrarHoja() {
@@ -1038,11 +1048,53 @@ function cerrarHoja() {
   setTimeout(() => {
     hoja.classList.remove('cerrando');
     hoja.close();
+    hoja.style.transform = '';
   }, 180);
 }
 
 hoja.addEventListener('click', (e) => { if (e.target === hoja) cerrarHoja(); });
 hoja.addEventListener('cancel', (e) => { e.preventDefault(); cerrarHoja(); });
+
+// La hoja se cierra deslizándola hacia abajo, como las del iPhone. Desde el contenido vale solo si está arriba de todo,
+// así no le gana al scroll. Los gráficos y los campos quedan afuera porque usan el dedo para otra cosa.
+let arrastre = null;
+hoja.addEventListener('touchstart', (e) => {
+  arrastre = null;
+  if (!hoja.open || e.touches.length !== 1 || e.target.closest('input, textarea, .golpe')) return;
+  const cuerpo = hoja.querySelector('.hoja-cuerpo');
+  const t = e.touches[0];
+  arrastre = { x0: t.clientX, y0: t.clientY, dy: 0, activo: false, arriba: !cuerpo || cuerpo.scrollTop <= 0, ultY: t.clientY, ultT: e.timeStamp, vel: 0 };
+}, { passive: true });
+hoja.addEventListener('touchmove', (e) => {
+  if (!arrastre) return;
+  const t = e.touches[0];
+  const dx = t.clientX - arrastre.x0;
+  const dy = t.clientY - arrastre.y0;
+  if (!arrastre.activo) {
+    if (dy === 0 && dx === 0) return;
+    if (!arrastre.arriba || dy <= 0 || Math.abs(dx) > dy || !e.cancelable) { arrastre = null; return; }
+    arrastre.activo = true;
+    hoja.classList.add('arrastrando');
+  }
+  e.preventDefault();
+  const dt = e.timeStamp - arrastre.ultT;
+  if (dt > 0) arrastre.vel = (t.clientY - arrastre.ultY) / dt;
+  arrastre.ultY = t.clientY;
+  arrastre.ultT = e.timeStamp;
+  arrastre.dy = Math.max(0, dy);
+  hoja.style.transform = `translateY(${arrastre.dy}px)`;
+}, { passive: false });
+function soltarHoja() {
+  const a = arrastre;
+  arrastre = null;
+  if (!a || !a.activo) return;
+  hoja.classList.remove('arrastrando');
+  // Se cierra si bajó un tercio o si el gesto fue un tirón rápido hacia abajo.
+  if (a.dy > Math.min(160, hoja.offsetHeight / 3) || (a.vel > 0.5 && a.dy > 24)) cerrarHoja();
+  else hoja.style.transform = '';
+}
+hoja.addEventListener('touchend', soltarHoja);
+hoja.addEventListener('touchcancel', soltarHoja);
 
 // ---------------------------------------------------------------------------
 // Piezas comunes
@@ -1369,10 +1421,56 @@ function vistaEvolucion() {
     h('header', { class: 'cabecera' }, h('div', { class: 'cabecera-texto' },
       h('h1', { class: 'titulo' }, 'Evolución'),
       h('p', { class: 'bajada' }, 'Mes a mes, tu línea contra la del objetivo'))),
+    // El objetivo principal va con su gráfico grande. El resto, en una lista que abre cada gráfico en una hoja.
     estados.length
-      ? estados.map((e) => tarjetaEvolucion(e, ancho))
+      ? [tarjetaEvolucion(estados[0], ancho), estados.length > 1 && tarjetaDemasMetricas(estados.slice(1))]
       : h('p', { class: 'vacio' }, 'Cuando cargues una medición, acá vas a ver cómo cambia cada mes.'),
     tarjetaMediciones());
+}
+
+function tarjetaDemasMetricas(estados) {
+  return h('section', { class: 'tarjeta', 'aria-label': 'Las demás métricas' },
+    h('h2', { class: 'tarjeta-titulo' }, 'Las demás métricas'),
+    h('ul', { class: 'filas-metricas' }, estados.map((e) => {
+      const esc = escalones(e);
+      return h('li', null, h('button', { type: 'button', class: 'fila-metrica', onclick: () => hojaEvolucion(e.k) },
+        h('span', { class: 'fila-metrica-texto' },
+          h('span', { class: 'fila-titulo' }, METRICAS[e.k].nombre),
+          h('span', { class: 'fila-sub' }, esc ? ritmo(esc) : 'Sin meta')),
+        lineaChica(e, esc),
+        h('span', { class: 'mini-valor' }, fmtMetrica(e.k, e.actual.valor))));
+    })));
+}
+
+// La misma línea del gráfico grande, en chico y sin ejes: alcanza para ver para dónde va.
+function lineaChica(e, esc) {
+  const ancho = 72;
+  const alto = 30;
+  const borde = 3;
+  const puntos = puntosMensuales(e);
+  const objetivo = esc ? [e.inicio.valor, ...esc.metas] : [];
+  const valores = puntos.map((p) => p.valor).concat(objetivo);
+  let lo = Math.min(...valores);
+  let hi = Math.max(...valores);
+  if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
+  const x = (i) => borde + (i / 12) * (ancho - 2 * borde);
+  const y = (v) => borde + (1 - (v - lo) / (hi - lo)) * (alto - 2 * borde);
+  const pts = puntos.map((p) => [x(p.i), y(p.valor)]);
+  const [ux, uy] = pts[pts.length - 1];
+  return s('svg', { class: 'linea-chica', width: ancho, height: alto, viewBox: `0 0 ${ancho} ${alto}`, 'aria-hidden': 'true', focusable: 'false' },
+    esc && s('path', { class: 'linea-objetivo', d: curvaSuave(objetivo.map((v, i) => [x(i), y(v)])) }),
+    pts.length > 1 && s('path', { class: 'linea', d: curvaSuave(pts) }),
+    s('circle', { class: 'punto', cx: ux.toFixed(1), cy: uy.toFixed(1), r: 2.75 }));
+}
+
+function hojaEvolucion(k) {
+  const e = estadoMetrica(k);
+  if (!e) return;
+  const esc = escalones(e);
+  const ancho = Math.max(240, Math.min(document.documentElement.clientWidth, 560) - 42);
+  abrirHoja(METRICAS[k].nombre, h('div', { class: 'hoja-contenido' },
+    h('p', { class: 'texto' }, `Hoy ${fmtMetrica(k, e.actual.valor)}.`),
+    cuerpoEvolucion(e, esc, ancho)), 'Evolución');
 }
 
 // ---------------------------------------------------------------------------
@@ -1475,20 +1573,26 @@ function puntosMensuales(e) {
 
 function tarjetaEvolucion(e, ancho) {
   const def = METRICAS[e.k];
-  const esc = escalones(e);
-  const lectura = esc
-    ? `${ritmo(esc)}. Meta de ${MESES[esc.mes]}: ${fmtMetrica(e.k, esc.metaMes)}.`
-    : 'Sin meta todavía.';
   return h('section', { class: 'tarjeta grafico-tarjeta', 'aria-label': def.nombre },
     h('div', { class: 'tarjeta-cab' },
       h('h2', { class: 'tarjeta-titulo' }, def.nombre),
       h('span', { class: 'mini-valor' }, fmtMetrica(e.k, e.actual.valor))),
+    cuerpoEvolucion(e, escalones(e), ancho));
+}
+
+// El gráfico con su lectura y su leyenda. Lo usan la tarjeta del objetivo y la hoja de cada métrica.
+function cuerpoEvolucion(e, esc, ancho) {
+  const lectura = esc
+    ? `${ritmo(esc)}. Meta de ${MESES[esc.mes]}: ${fmtMetrica(e.k, esc.metaMes)}.`
+    : 'Sin meta todavía.';
+  return [
     h('p', { class: 'tarjeta-sub' }, lectura),
     graficoMensual(e, esc, puntosMensuales(e), ancho),
     h('div', { class: 'leyenda' },
       h('span', { class: 'leyenda-item' }, h('span', { class: 'muestra vos' }), 'Vos'),
       esc && h('span', { class: 'leyenda-item' }, h('span', { class: 'muestra objetivo' }), `Objetivo, ${fmtMetrica(e.k, e.meta)} en diciembre`)),
-    (esc || !esEspejo()) && h('button', { type: 'button', class: 'enlace chico', onclick: () => hojaMeta(e.k) }, esc ? 'Ver mes a mes' : 'Poner meta'));
+    (esc || !esEspejo()) && h('button', { type: 'button', class: 'enlace chico', onclick: () => hojaMeta(e.k) }, esc ? 'Ver mes a mes' : 'Poner meta'),
+  ];
 }
 
 function marcasEje(lo, hi) {
